@@ -343,7 +343,9 @@ def main() -> None:
         if not hosted():
             log.warning("Serving over HTTP without MP_MCP_HOSTED=1: callers without a key use this server's key. "
                         "Listening on %s only.", host)
-        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True)
+        # Outlast the AWS load balancer's 60 s idle timeout (uvicorn default: 5 s).
+        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True,
+                   uvicorn_config={"timeout_keep_alive": 75})
     else:
         server.run()
 
