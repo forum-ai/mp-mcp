@@ -89,10 +89,10 @@ def q6(mpr):
 
 def q7(mpr):
     docs = mpr.materials.summary.search(elements=["O"], num_elements=2, is_stable=True, k_vrh=(50, None),
-                                        fields=["material_id", "formula_pretty", "k_vrh"])
-    docs = sorted((d for d in docs if d.k_vrh is not None), key=lambda d: -d.k_vrh)[:10]
+                                        fields=["material_id", "formula_pretty", "bulk_modulus"])
+    docs = sorted((d for d in docs if d.bulk_modulus), key=lambda d: -d.bulk_modulus["vrh"])[:10]
     return ["## Q7 · Stable binary oxides with the highest K_VRH (top 10)", ""] + table(docs, [
-        ("mp-id", lambda d: d.material_id), ("formula", lambda d: d.formula_pretty), ("K_VRH (GPa)", lambda d: f"{d.k_vrh:.0f}")])
+        ("mp-id", lambda d: d.material_id), ("formula", lambda d: d.formula_pretty), ("K_VRH (GPa)", lambda d: f"{d.bulk_modulus['vrh']:.0f}")])
 
 
 def q8(mpr):
