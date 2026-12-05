@@ -18,6 +18,7 @@ import os
 import secrets
 import time
 import warnings
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
 from typing import Any, Callable
@@ -39,17 +40,23 @@ class TooLarge(Exception):
 
 
 # ---------------------------------------------------------------- the client and its methods
-def _client(api_key: str, offline: bool = False):
-    """An MPRester. MPRester.__init__ calls the API's /heartbeat twice (cached per process);
-    with offline=True those calls are skipped, so the route tree can be walked with no network."""
+def _client(api_key: str):
+    """An MPRester. Building it and its routes calls the API's /heartbeat (cached per process)."""
     from mp_api.client import MPRester
-    from mp_api.client.core.client import BaseRester
 
-    if not offline:
-        return MPRester(api_key=api_key, mute_progress_bars=True)
+    return MPRester(api_key=api_key, mute_progress_bars=True)
+
+
+@contextmanager
+def _offline():
+    """Skip mp-api's /heartbeat requests (get_emmet_version and _get_heartbeat_info), so the route
+    tree can be walked with no network. MPRester and the routes inherit _get_heartbeat_info from _Rester."""
+    from mp_api.client import MPRester
+    from mp_api.client.core.client import _Rester
+
     with mock.patch.object(MPRester, "get_emmet_version", staticmethod(lambda endpoint: None)), \
-         mock.patch.object(BaseRester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, []))):
-        return MPRester(api_key=api_key, mute_progress_bars=True)
+         mock.patch.object(_Rester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, []))):
+        yield
 
 
 def _getters(obj: Any, prefix: str = "") -> dict[str, Callable]:
@@ -60,9 +67,9 @@ def _getters(obj: Any, prefix: str = "") -> dict[str, Callable]:
 def discover() -> dict[str, Callable]:
     """Every public get_* method on MPRester and on each route under it, by dotted name.
     Needs no network: the client is built offline, only to walk its route tree."""
-    with warnings.catch_warnings():  # mp-api's own deprecation and legacy-route notices while walking
+    with warnings.catch_warnings(), _offline():  # mp-api's own deprecation and legacy-route notices while walking
         warnings.simplefilter("ignore")
-        mpr = _client("x" * 32, offline=True)
+        mpr = _client("x" * 32)
         found = _getters(mpr)
         for group in ("materials", "molecules"):
             g = getattr(mpr, group, None)
