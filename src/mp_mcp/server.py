@@ -248,7 +248,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             except TypeError as exc:
                 raise ToolError(f"Bad arguments for {method}: {exc}") from None
             except Exception as exc:
-                raise ToolError(f"{method} failed: {exc}") from None
+                raise ToolError(f"{method} failed: {type(exc).__name__}" + (f": {exc}" if str(exc) else "")) from None
         if scope.cancelled_caught:
             raise ToolError(f"{method} took longer than {TIMEOUT:.0f} s. Narrow the request (a smaller chemical system, "
                             "one material) or fetch it with mp-api directly.")
