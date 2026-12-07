@@ -29,6 +29,13 @@ async def test_list_and_describe(mcp):
         await call(mcp, "describe_endpoint", {"path": "/no/such/"})
 
 
+async def test_list_endpoints_search_finds_a_field_on_any_endpoint(mcp):
+    found = text(await call(mcp, "list_endpoints", {"search": "thermal_conductivity"}))
+    assert "(1, MP API" in found and "/materials/elasticity/" in found and "matches: thermal_conductivity" in found
+    none = text(await call(mcp, "list_endpoints", {"search": "no_such_field"}))
+    assert none.startswith("No endpoint")
+
+
 async def test_query_passes_filters_fields_and_key(mcp, mp_api):
     out = await call(mcp, "query", {
         "path": "/materials/summary/", "fields": ["material_id", "band_gap"], "limit": 5,
