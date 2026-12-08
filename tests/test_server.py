@@ -180,6 +180,17 @@ async def test_get_object_times_out(mcp, monkeypatch):
         await call(slow, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}})
 
 
+@pytest.mark.parametrize("exc, expected", [(TimeoutError(), "failed: TimeoutError$"),
+                                            (KeyError("data"), "failed: KeyError: 'data'$")])
+async def test_get_object_failure_names_the_exception(mcp, monkeypatch, exc, expected):
+    def fail(key, method, args):
+        raise exc
+
+    monkeypatch.setattr(objects, "call", fail)
+    with pytest.raises(ToolError, match=expected):
+        await call(mcp, "get_object", {"method": "get_pourbaix_entries", "args": {"chemsys": "Zn"}})
+
+
 async def test_query_leaves_ids_as_stored_unless_asked(mcp, mp_api, monkeypatch):
     from mp_mcp import server as srv
 
