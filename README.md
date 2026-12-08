@@ -1,5 +1,14 @@
 # Materials Project for your AI assistant
 
+[![Tests](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/ci.yml?branch=main&label=tests)](https://github.com/forum-ai/mp-mcp/actions/workflows/ci.yml)
+[![Deploy](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/deploy.yml?branch=main&label=deploy)](https://github.com/forum-ai/mp-mcp/actions/workflows/deploy.yml) <!-- coverage and lint badges go here -->
+[![Server](https://img.shields.io/website?url=https%3A%2F%2Fmp.forum-ai.org%2Fhealth&label=server&up_message=up&down_message=down)](https://mp.forum-ai.org/health)
+[![Release](https://img.shields.io/github/v/release/forum-ai/mp-mcp?label=release)](https://github.com/forum-ai/mp-mcp/releases/latest)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fforum-ai%2Fmp-mcp%2Fmain%2Fpyproject.toml)](https://github.com/forum-ai/mp-mcp/blob/main/pyproject.toml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause--LBNL-blue)](https://github.com/forum-ai/mp-mcp/blob/main/LICENSE)
+[![MCP clients](https://img.shields.io/badge/MCP%20clients-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Gemini%20CLI%20%C2%B7%20VS%20Code%20%C2%B7%20Cursor-blue)](#connect-it)
+[![Materials Project API](https://img.shields.io/badge/Materials%20Project-API-008080)](https://docs.materialsproject.org/downloading-data/using-the-api)
+
 Connect an AI app to the [Materials Project](https://materialsproject.org) and ask about its data in plain language. The app can look up properties of known materials, find materials that meet your criteria, and fetch band structures, phonons, phase diagrams and crystal structure files. Each answer names the Materials Project ID of every material it used, so you can check it on the website.
 
 **Which apps work.** Claude Code works today; it is Anthropic’s assistant that runs in a terminal window. Codex and Antigravity have steps below, and Gemini CLI, VS Code and Cursor have steps in [Installation on other platforms](OTHER_PLATFORMS.md). If one fails, please [open an issue](https://github.com/forum-ai/mp-mcp/issues). The chat in the Claude desktop app, claude.ai in a browser and ChatGPT can't be connected yet.
