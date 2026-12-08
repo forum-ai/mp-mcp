@@ -37,12 +37,19 @@ def test_unknown_objects_fall_back_to_json_text():
 
 def test_discovery_needs_no_network(monkeypatch):
     import mp_api.client.mprester as m
+    import requests
+    from mp_api.client.core.client import _Rester
 
     def boom(url, **kw):
         raise AssertionError(f"network call to {url}")
 
     monkeypatch.setattr(m, "get", boom)  # requests.get as used by MPRester.get_emmet_version
-    assert "get_structure_by_material_id" in objects.discover()
+    monkeypatch.setattr(requests, "get", boom)  # requests.get as used by _get_heartbeat_info
+    m.MPRester.get_emmet_version.cache_clear()  # an earlier test may have cached real answers
+    _Rester._get_heartbeat_info.cache_clear()
+    found = objects.discover()
+    assert "get_structure_by_material_id" in found
+    assert "materials.thermo.get_phase_diagram_from_chemsys" in found
 
 
 def test_band_structure_without_structure_still_summarizes():

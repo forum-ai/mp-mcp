@@ -97,12 +97,10 @@ def test_user_agent_says_hosted_or_local(monkeypatch):
     assert "(local; mp-api/" in keys.user_agent()
 
 
-def test_object_calls_carry_our_user_agent_not_mp_apis(monkeypatch):
+def test_object_calls_carry_our_user_agent_not_mp_apis():
     import requests
-    from mp_api.client.core.client import _Rester
 
-    monkeypatch.setattr(_Rester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, [])))
-    with objects._client("k" * 32, offline=True) as rester:
+    with objects._offline(), objects._client("k" * 32) as rester:
         assert rester.session.headers["user-agent"].startswith("mp-mcp/")
         assert "mp-api/" in rester.session.headers["user-agent"]
         assert rester.materials.summary.session.headers["user-agent"].startswith("mp-mcp/")
