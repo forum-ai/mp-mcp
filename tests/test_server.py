@@ -159,6 +159,7 @@ async def test_query_omits_fields_and_sort_safely(mcp, mp_api):
 
 async def test_query_survives_bad_upstream_payloads(mcp, monkeypatch):
     import httpx
+
     from mp_mcp import server as srv
 
     answers = iter([httpx.Response(200, text="<html>down</html>"), httpx.Response(200, json=[{"x": 1}]),
@@ -193,6 +194,7 @@ async def test_get_object_cif_and_size_guards(mcp, monkeypatch, tmp_path):
 
 async def test_get_object_times_out(mcp, monkeypatch):
     import time
+
     from mp_mcp import server as srv
 
     monkeypatch.setattr(srv, "TIMEOUT", 0.2)

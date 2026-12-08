@@ -13,6 +13,7 @@ can tell this server's traffic, hosted or local, from direct mp-api use (MPReste
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from functools import cache
 from importlib.metadata import PackageNotFoundError, version
 
@@ -59,13 +60,11 @@ def api_key() -> str:
         )
     if key := os.environ.get("MP_API_KEY", "").strip():
         return key
-    try:
+    with suppress(Exception):
         from pymatgen.core import SETTINGS
 
         if key := (SETTINGS.get("PMG_MAPI_KEY") or "").strip():
             return key
-    except Exception:
-        pass
     raise MissingKey(
         "No Materials Project API key found. Set MP_API_KEY, or PMG_MAPI_KEY in ~/.config/.pmgrc.yaml. "
         "Get a key at https://next-gen.materialsproject.org/api"

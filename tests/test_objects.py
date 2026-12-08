@@ -16,7 +16,7 @@ def test_phase_diagram_summary():
     from pymatgen.core import Composition
 
     pd = PhaseDiagram([PDEntry(Composition(c), e) for c, e in [("Na", 0), ("Cl2", 0), ("NaCl", -8.4), ("NaCl3", -6)]])
-    text, png = objects.summarize(pd)
+    text, _ = objects.summarize(pd)
     assert "Cl-Na" in text and "NaCl" in text and "eV/atom" in text
 
 
@@ -98,7 +98,7 @@ def test_emmet_models_are_unwrapped_to_pymatgen():
     assert type(objects.unwrap(FakePhononDOS())).__name__ == "PhononDos"
     assert objects.unwrap(WithMethod()) == "converted"
     assert objects.unwrap({"plain": 1}) == {"plain": 1}
-    text, png = objects.summarize(objects.unwrap(FakePhononDOS()))
+    text, _ = objects.summarize(objects.unwrap(FakePhononDOS()))
     assert text.startswith("Phonon DOS")
 
 

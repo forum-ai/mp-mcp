@@ -52,7 +52,7 @@ def load_spec(url: str | None = None, timeout: float = 15.0) -> tuple[dict[str, 
         if not isinstance(data, dict) or not data.get("paths"):
             raise ValueError("not an OpenAPI document")
         return data, url
-    except Exception as exc:  # network down, API down: still start
+    except Exception as exc:  # noqa: BLE001 (network down, API down: still start)
         log.warning("Could not fetch %s (%s); using the bundled snapshot", url, exc)
         return _snapshot(), "bundled snapshot"
 
