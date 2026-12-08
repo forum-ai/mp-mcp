@@ -15,6 +15,8 @@ from typing import Any
 
 import httpx
 
+from mp_mcp.keys import user_agent
+
 log = logging.getLogger(__name__)
 
 API_ROOT = os.environ.get("MP_API_ENDPOINT", "https://api.materialsproject.org").rstrip("/")
@@ -44,7 +46,7 @@ def load_spec(url: str | None = None, timeout: float = 15.0) -> tuple[dict[str, 
     if url == "bundled":
         return _snapshot(), "bundled snapshot"
     try:
-        r = httpx.get(url, timeout=timeout)
+        r = httpx.get(url, headers={"user-agent": user_agent()}, timeout=timeout)
         r.raise_for_status()
         data = r.json()
         if not isinstance(data, dict) or not data.get("paths"):

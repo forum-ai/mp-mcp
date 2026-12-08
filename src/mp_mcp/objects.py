@@ -44,7 +44,11 @@ def _client(api_key: str):
     """An MPRester. Building it and its routes calls the API's /heartbeat (cached per process)."""
     from mp_api.client import MPRester
 
-    return MPRester(api_key=api_key, mute_progress_bars=True)
+    from mp_mcp.keys import user_agent
+
+    # include_user_agent=False, or mp-api replaces our user-agent with its own.
+    kwargs = {"include_user_agent": False, "headers": {"user-agent": user_agent()}}
+    return MPRester(api_key=api_key, mute_progress_bars=True, **kwargs)
 
 
 @contextmanager
