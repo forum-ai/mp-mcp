@@ -9,7 +9,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 
 ## The routine
 
-1. `list_endpoints` once, then `describe_endpoint(path, search)` for the endpoint you need, with `search` set to the property word (`"gap"`, `"hull"`, `"modulus"`). It returns the exact filter names and field names; never guess them.
+1. `list_endpoints` once, then `describe_endpoint(path, search)` for the endpoint you need, with `search` set to the property word (`"gap"`, `"hull"`, `"modulus"`). It returns the exact filter names and field names; never guess them. When you do not know which endpoint holds a property, call `list_endpoints(search)` with the property word first. It names every endpoint with a matching filter or field. Do this before saying MP has no such value.
 2. `query(path, fields, params, limit, sort)` with the few fields you need and a small `limit`. The first line of the result is the total number of matches.
 3. For an object (band structure, DOS, phonons, phase diagram, structure file), `list_objects(search)` then `get_object(method, args, format)`.
 4. For how MP computes something, `docs_search(query)`.
