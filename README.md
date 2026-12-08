@@ -57,29 +57,17 @@ Find your app below and follow its steps in order. Each section also shows how t
 
 **Add it**
 
-1. **In a terminal** (macOS: Terminal.app), run:
+1. Copy this block and replace `YOUR_MP_KEY` with your API key (keep the quote marks around it). Paste it in a terminal (macOS or Linux) and press Enter.
 
    ```bash
-   codex plugin marketplace add forum-ai/mp-mcp
-   ```
-
-   If this fails with a message about `git` or developer tools, run
-   `xcode-select --install`, finish that install, and try again.
-
-2. **In a terminal**, run `codex` to open Codex. **Inside Codex**, type
-   `/plugins`, open the **forum-ai-mp-mcp** tab, select **mp-mcp**, press
-   Enter, and choose **Install plugin**. This installs the Materials Project
-   skill. Codex does not ask for your API key here. The next step adds it.
-   
-3. Press Ctrl+C twice to leave Codex. **Back in the terminal**,
-paste this
-   whole block as one command, replacing `YOUR_MP_KEY` with your API key
-   before pressing Enter (keep the quote marks around it). If you have
-   installed before, first open `~/.codex/config.toml` in a text editor and
-   delete any existing `[mcp_servers.materials-project]` block, so it is not
-   appended twice.
-
-   ```bash
+   curl -fsSL --create-dirs -o ~/.codex/mp-mcp.tar.gz https://github.com/forum-ai/mp-mcp/archive/refs/heads/main.tar.gz &&
+   rm -rf ~/.codex/mp-mcp.new && mkdir -p ~/.codex/mp-mcp.new &&
+   tar -xzf ~/.codex/mp-mcp.tar.gz -C ~/.codex/mp-mcp.new --strip-components 1 &&
+   rm -rf ~/.codex/mp-mcp && mv ~/.codex/mp-mcp.new ~/.codex/mp-mcp &&
+   rm -f ~/.codex/mp-mcp.tar.gz &&
+   { codex plugin marketplace remove forum-ai-mp-mcp >/dev/null 2>&1; codex plugin marketplace add ~/.codex/mp-mcp; } &&
+   codex plugin add mp-mcp@forum-ai-mp-mcp &&
+   { codex mcp remove materials-project >/dev/null 2>&1 || true; } &&
    cat >> ~/.codex/config.toml << 'EOF'
 
    [mcp_servers.materials-project]
@@ -88,21 +76,20 @@ paste this
    EOF
    ```
 
-4. **In a terminal**, run `codex` again. **Inside Codex**, type `/mcp` and
-   confirm **materials-project** is listed as connected.
+   This installs the Materials Project skill and connects Codex to the server with your key. It does not need git or the Xcode developer tools. Running it again with your key is safe, and it is also how you update. If the terminal says the `codex` command is not found, [install Codex](https://developers.openai.com/codex/cli) and run the block again.
+
+2. **In a terminal**, run `codex`. **Inside Codex**, type `/mcp` and confirm **materials-project** is listed as connected.
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
    codex plugin remove mp-mcp@forum-ai-mp-mcp
    codex plugin marketplace remove forum-ai-mp-mcp
+   codex mcp remove materials-project
+   rm -rf ~/.codex/mp-mcp
    ```
-
-2. **In a text editor**, open `~/.codex/config.toml` and delete the
-   `[mcp_servers.materials-project]` block (three lines). Start `codex`
-   again; `/mcp` should no longer list materials-project.
 
 ### Antigravity
 
@@ -152,7 +139,7 @@ Each question goes, with your key, to the FORUM-AI team's server at `mp.forum-ai
 
 ## If something goes wrong
 
-- **The app says it "needs your Materials Project API key".** The key is missing or mistyped. In Claude Code, type `/plugin`, open **Installed**, choose **Materials Project**, and enter the key again under its options.
+- **The app says it "needs your Materials Project API key".** The key is missing or mistyped. In Claude Code, type `/plugin`, open **Installed**, choose **Materials Project**, and enter the key again under its options. For Codex, run the block in [Codex step 1](#codex) again in a terminal, with the right key.
 - **The app doesn't seem to know about the Materials Project.** Quit the app and open it again. In Claude Code, type `/mcp`: `plugin:mp-mcp:materials-project` should be in the list, marked connected.
 - **An answer names no Materials Project IDs.** Ask the app to "use the Materials Project tools" and ask again.
 - **A step above doesn't work in your app:** [open an issue](https://github.com/forum-ai/mp-mcp/issues) and say which app and which step.
