@@ -127,7 +127,7 @@ Antigravity CLI is Google's successor to Gemini CLI; Google moved its free and G
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
    { agy plugin uninstall mp-mcp >/dev/null 2>&1 || true; } && rm -rf ~/.gemini/config/plugins/mp-mcp
