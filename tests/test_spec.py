@@ -21,3 +21,19 @@ def test_post_endpoint_keeps_its_body():
 def test_normalize():
     assert spec.normalize("materials/summary") == "/materials/summary/"
     assert spec.normalize("/materials/summary/") == "/materials/summary/"
+
+
+def test_load_spec_sends_user_agent(monkeypatch):
+    import httpx
+
+    seen = {}
+
+    def fake_get(url, **kw):
+        seen["headers"] = kw.get("headers", {})
+        return httpx.Response(200, json={"paths": {"/materials/summary/": {}}}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(spec.httpx, "get", fake_get)
+    data, source = spec.load_spec("https://api.materialsproject.org/openapi.json")
+    assert source == "https://api.materialsproject.org/openapi.json" and "/materials/summary/" in data["paths"]
+    ua = seen["headers"]["user-agent"]
+    assert ua.startswith("mp-mcp/") and "mp-api/" in ua

@@ -30,7 +30,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from mp_mcp import objects, spec
-from mp_mcp.keys import MissingKey, api_key, hosted
+from mp_mcp.keys import MissingKey, api_key, hosted, user_agent
 
 log = logging.getLogger("mp_mcp")
 
@@ -62,7 +62,7 @@ would be a script with an environment, a key file and an install step is one que
 Work in this order: list_endpoints, describe_endpoint for \
 the one you need, then query with a few fields and a small limit, always including formula_pretty beside \
 material_id so results carry a readable name. /materials/summary/ holds \
-most properties of a material in one document (energy_above_hull, band_gap, is_stable, k_vrh, \
+most properties of a material in one document (energy_above_hull, band_gap, is_stable, bulk_modulus, \
 ordering, ...); /materials/thermo/ returns one document per functional (thermo_types). For a \
 count, query with limit=1 and read the total; for more rows than the limit, pass _skip in params. \
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
@@ -202,7 +202,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             q[name] = sort
         if ID_FORMAT and (name := control(ep, "id_format")):
             q.setdefault(name, ID_FORMAT)
-        headers = {"x-api-key": key(), "user-agent": "mp-mcp"}
+        headers = {"x-api-key": key(), "user-agent": user_agent()}
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             try:
                 r = await client.request(ep.method, f"{spec.API_ROOT}{ep.path}", params=q, headers=headers,
@@ -248,7 +248,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             except TypeError as exc:
                 raise ToolError(f"Bad arguments for {method}: {exc}") from None
             except Exception as exc:
-                raise ToolError(f"{method} failed: {exc}") from None
+                raise ToolError(f"{method} failed: {type(exc).__name__}" + (f": {exc}" if str(exc) else "")) from None
         if scope.cancelled_caught:
             raise ToolError(f"{method} took longer than {TIMEOUT:.0f} s. Narrow the request (a smaller chemical system, "
                             "one material) or fetch it with mp-api directly.")
