@@ -140,11 +140,16 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         """The query-string name this endpoint declares for one of query's arguments, or None."""
         return next((n for n in CONTROL[arg] if ep.has_param(n)), None)
 
-    def matching(ep: spec.Endpoint, s: str) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
-        """The filters and returned fields of ep whose name or description contains s, which is lowercase.
-        All of them when s is empty."""
+    def _norm(text: str) -> str:
+        return text.replace("_", " ").strip().lower()
+
+    def matching(ep: spec.Endpoint, search: str) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """The filters and returned fields of ep whose name or description contains search
+        (case-insensitive, treating underscores and spaces alike). All of them when search is empty."""
+        s = _norm(search)
+
         def keep(name: str, info: dict[str, Any]) -> bool:
-            return not s or s in name.lower() or s in info.get("description", "").lower()
+            return not s or s in _norm(name) or s in _norm(info.get("description", ""))
 
         params = [p for p in ep.params if not p["name"].startswith("_") and keep(p["name"], p)]
         return params, {n: f for n, f in ep.fields.items() if keep(n, f)}
@@ -156,13 +161,12 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         """List every Materials Project REST endpoint with a one-line summary.
         With search, list only the endpoints that have a filter or returned field whose name or
         description contains it, and name those matches. Each path can be passed to describe_endpoint and query."""
-        s = search.strip().lower()
-        if not s:
+        if not _norm(search):
             lines = [f"{ep.method} {ep.path}  {ep.summary}" for ep in eps.values()]
             return f"{len(lines)} endpoints (MP API, {source}):\n" + "\n".join(lines)
         lines = []
         for ep in eps.values():
-            params, fields = matching(ep, s)
+            params, fields = matching(ep, search)
             if names := sorted({p["name"] for p in params} | set(fields)):
                 lines.append(f"{ep.method} {ep.path}  {ep.summary}\n  matches: {', '.join(names)}")
         if not lines:
@@ -178,7 +182,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         return, each with type and description, all read from the MP API's own spec. Parameters
         starting with _ control paging and projection; query sets _fields and _limit for you."""
         ep = endpoint(path)
-        params, fields = matching(ep, search.lower())
+        params, fields = matching(ep, search)
         out = [f"{ep.method} {ep.path}  {ep.summary}", "", f"Filters ({len(params)}):"]
         out += [f"  {p['name']} ({p['type']}): {p['description']}" for p in params]
         if ep.body:
