@@ -29,6 +29,23 @@ async def test_list_and_describe(mcp):
         await call(mcp, "describe_endpoint", {"path": "/no/such/"})
 
 
+async def test_list_endpoints_search_finds_a_field_on_any_endpoint(mcp):
+    found = text(await call(mcp, "list_endpoints", {"search": "thermal_conductivity"}))
+    assert "(1, MP API" in found and "/materials/elasticity/" in found and "matches: thermal_conductivity" in found
+    by_desc = text(await call(mcp, "list_endpoints", {"search": "Thermal Conductivity"}))
+    assert "/materials/elasticity/" in by_desc and "matches: thermal_conductivity" in by_desc
+    by_snake = text(await call(mcp, "list_endpoints", {"search": "dielectric_constant"}))
+    assert "/materials/summary/" in by_snake and "e_total" in by_snake
+    by_space = text(await call(mcp, "list_endpoints", {"search": "energy above hull"}))
+    assert "/materials/summary/" in by_space and "energy_above_hull" in by_space
+    by_filter = text(await call(mcp, "list_endpoints", {"search": "target_formula"}))
+    assert "/materials/synthesis/" in by_filter and "matches: target_formula" in by_filter
+    assert text(await call(mcp, "list_endpoints", {"search": "   "})) == text(await call(mcp, "list_endpoints", {}))
+    assert "band_gap" in text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": " band_gap "}))
+    none = text(await call(mcp, "list_endpoints", {"search": "no_such_field"}))
+    assert none.startswith("No endpoint")
+
+
 async def test_query_passes_filters_fields_and_key(mcp, mp_api):
     out = await call(mcp, "query", {
         "path": "/materials/summary/", "fields": ["material_id", "band_gap"], "limit": 5,
