@@ -119,3 +119,19 @@ def test_wulff_and_pourbaix_summaries():
     pe = [PourbaixEntry(ComputedEntry("ZnO", -5.0), entry_id=EntryID()), PourbaixEntry(ComputedEntry("Zn", 0.0), entry_id="mp-2")]
     text, png = objects.summarize(pe)
     assert text.startswith("2 Pourbaix entries") and "mp-1" in text and png is None
+
+
+def test_unwrap_returns_original_when_to_pmg_fails():
+    class Broken:
+        def to_pmg(self):
+            raise RuntimeError("boom")
+
+    obj = Broken()
+    assert objects.unwrap(obj) is obj
+
+
+def test_png_returns_none_when_plotter_fails():
+    def boom():
+        raise RuntimeError("plot failed")
+
+    assert objects._png(boom) is None

@@ -127,6 +127,21 @@ def test_basic_auth_is_not_taken_as_a_key(monkeypatch):
         keys.api_key()
 
 
+def test_local_key_falls_back_to_pymatgen_settings(monkeypatch):
+    from pymatgen.core import SETTINGS
+
+    from mp_mcp import keys
+
+    monkeypatch.delenv("MP_MCP_HOSTED", raising=False)
+    monkeypatch.delenv("MP_API_KEY", raising=False)
+    monkeypatch.setattr(keys, "get_http_headers", lambda **kw: {})
+    monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", "pmg-key")
+    assert keys.api_key() == "pmg-key"
+    monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", "")
+    with pytest.raises(keys.MissingKey):
+        keys.api_key()
+
+
 async def test_get_object_summary_and_large_json(mcp, monkeypatch, tmp_path):
     from pymatgen.core import Lattice, Structure
 
