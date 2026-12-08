@@ -90,10 +90,17 @@ def test_user_agent_says_hosted_or_local(monkeypatch):
     assert "(local; mp-api/" in keys.user_agent()
 
 
-def test_object_calls_carry_our_user_agent_not_mp_apis():
-    rester = objects._client("k" * 32, offline=True)
-    assert rester.session.headers["user-agent"].startswith("mp-mcp/")
-    assert rester.materials.summary.session.headers["user-agent"].startswith("mp-mcp/")
+def test_object_calls_carry_our_user_agent_not_mp_apis(monkeypatch):
+    import requests
+    from mp_api.client.core.client import _Rester
+
+    monkeypatch.setattr(_Rester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, [])))
+    with objects._client("k" * 32, offline=True) as rester:
+        assert rester.session.headers["user-agent"].startswith("mp-mcp/")
+        assert "mp-api/" in rester.session.headers["user-agent"]
+        assert rester.materials.summary.session.headers["user-agent"].startswith("mp-mcp/")
+        prep = rester.session.prepare_request(requests.Request("GET", "https://api.materialsproject.org/materials/summary/"))
+        assert prep.headers["user-agent"].startswith("mp-mcp/")
 
 
 def test_basic_auth_is_not_taken_as_a_key(monkeypatch):

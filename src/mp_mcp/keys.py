@@ -6,12 +6,14 @@ Hosted (MP_MCP_HOSTED=1): only the caller's own header, never the server's envir
 user can never borrow another's key or the operator's.
 Local: the caller's header if there is one, else MP_API_KEY, else pymatgen's PMG_MAPI_KEY.
 
-Every call to the MP API also carries user_agent(), so MP can tell this server's traffic,
-hosted or local, from direct mp-api use.
+Every query, spec fetch, and MPRester session call to the MP API carries user_agent(), so MP
+can tell this server's traffic, hosted or local, from direct mp-api use (MPRester's cached
+/heartbeat checks use bare requests.get inside mp-api).
 """
 from __future__ import annotations
 
 import os
+from functools import cache
 from importlib.metadata import PackageNotFoundError, version
 
 from fastmcp.server.dependencies import get_http_headers
@@ -25,6 +27,7 @@ def hosted() -> bool:
     return os.environ.get("MP_MCP_HOSTED", "").lower() in ("1", "true", "yes")
 
 
+@cache
 def _version(package: str) -> str:
     try:
         return version(package)
