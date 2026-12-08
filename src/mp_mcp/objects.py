@@ -118,11 +118,9 @@ def call(api_key: str, method: str, args: dict[str, Any]) -> Any:
 def unwrap(obj: Any) -> Any:
     """mp-api returns some objects as emmet-core models (PhononBS, PhononDOS) that carry the
     pymatgen object under to_pmg (a cached property, or a method). Use the pymatgen one."""
-    pmg = getattr(obj, "to_pmg", None)
-    if pmg is None:
-        return obj
     try:
-        return pmg() if callable(pmg) else pmg
+        pmg = getattr(obj, "to_pmg", None)
+        return obj if pmg is None else (pmg() if callable(pmg) else pmg)
     except Exception:  # noqa: BLE001
         return obj
 

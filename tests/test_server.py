@@ -137,9 +137,10 @@ def test_local_key_falls_back_to_pymatgen_settings(monkeypatch):
     monkeypatch.setattr(keys, "get_http_headers", lambda **kw: {})
     monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", "pmg-key")
     assert keys.api_key() == "pmg-key"
-    monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", "")
-    with pytest.raises(keys.MissingKey):
-        keys.api_key()
+    for bad in ("", 123):
+        monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", bad)
+        with pytest.raises(keys.MissingKey):
+            keys.api_key()
 
 
 async def test_get_object_summary_and_large_json(mcp, monkeypatch, tmp_path):

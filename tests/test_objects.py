@@ -16,8 +16,8 @@ def test_phase_diagram_summary():
     from pymatgen.core import Composition
 
     pd = PhaseDiagram([PDEntry(Composition(c), e) for c, e in [("Na", 0), ("Cl2", 0), ("NaCl", -8.4), ("NaCl3", -6)]])
-    text, _ = objects.summarize(pd)
-    assert "Cl-Na" in text and "NaCl" in text and "eV/atom" in text
+    text, png = objects.summarize(pd)
+    assert "Cl-Na" in text and "NaCl" in text and "eV/atom" in text and png and png.startswith(b"\x89PNG")
 
 
 def test_dos_summary():
@@ -98,8 +98,8 @@ def test_emmet_models_are_unwrapped_to_pymatgen():
     assert type(objects.unwrap(FakePhononDOS())).__name__ == "PhononDos"
     assert objects.unwrap(WithMethod()) == "converted"
     assert objects.unwrap({"plain": 1}) == {"plain": 1}
-    text, _ = objects.summarize(objects.unwrap(FakePhononDOS()))
-    assert text.startswith("Phonon DOS")
+    text, png = objects.summarize(objects.unwrap(FakePhononDOS()))
+    assert text.startswith("Phonon DOS") and png and png.startswith(b"\x89PNG")
 
 
 def test_wulff_and_pourbaix_summaries():
@@ -122,12 +122,19 @@ def test_wulff_and_pourbaix_summaries():
 
 
 def test_unwrap_returns_original_when_to_pmg_fails():
-    class Broken:
+    from functools import cached_property
+
+    class BrokenMethod:
         def to_pmg(self):
             raise RuntimeError("boom")
 
-    obj = Broken()
-    assert objects.unwrap(obj) is obj
+    class BrokenProperty:
+        @cached_property
+        def to_pmg(self):
+            raise ValueError("bad cached_property")
+
+    for obj in (BrokenMethod(), BrokenProperty()):
+        assert objects.unwrap(obj) is obj
 
 
 def test_png_returns_none_when_plotter_fails():
