@@ -20,7 +20,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 |---|---|
 | A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-149"})` |
 | Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "NaFePO4"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
-| Stable phases in a chemical system | `get_object("materials.thermo.get_phase_diagram_from_chemsys", {"chemsys": "Fe-Li-O"})`. A `query` with `params={"chemsys": "Li-Fe-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
+| Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "Li-Fe-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
 | A screen by property ranges | `params={"elements": "Ba,O", "nelements": 3, "is_stable": True, "band_gap_min": 2, "band_gap_max": 3}`; ranges are `<field>_min` / `<field>_max` |
 | How many materials satisfy a filter | the same `query` with `limit=1`; read the total on the first line |
 | A ranked list ("ten highest bulk moduli") | `sort="-k_vrh"` on `/materials/summary/`, and also filter `"k_vrh_min": 0` so documents without the value drop out. Only summary, electrodes, XAS and molecules support `sort`; elsewhere fetch and sort yourself |
