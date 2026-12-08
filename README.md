@@ -57,14 +57,17 @@ Find your app below and follow its steps in order. Each section also shows how t
 
 **Add it**
 
-1. **In a terminal** (macOS: Terminal.app), paste this whole block. Before you press Enter, replace `YOUR_MP_KEY` with your API key, and keep the quote marks around it.
+1. Copy this block and replace `YOUR_MP_KEY` with your API key (keep the quote marks around it). Paste it in a terminal (macOS or Linux) and press Enter.
 
    ```bash
    curl -fsSL --create-dirs -o ~/.codex/mp-mcp.tar.gz https://github.com/forum-ai/mp-mcp/archive/refs/heads/main.tar.gz &&
-   rm -rf ~/.codex/mp-mcp && mkdir ~/.codex/mp-mcp && tar -xzf ~/.codex/mp-mcp.tar.gz -C ~/.codex/mp-mcp --strip-components 1 && rm ~/.codex/mp-mcp.tar.gz &&
+   rm -rf ~/.codex/mp-mcp.new && mkdir -p ~/.codex/mp-mcp.new &&
+   tar -xzf ~/.codex/mp-mcp.tar.gz -C ~/.codex/mp-mcp.new --strip-components 1 &&
+   rm -rf ~/.codex/mp-mcp && mv ~/.codex/mp-mcp.new ~/.codex/mp-mcp &&
+   rm -f ~/.codex/mp-mcp.tar.gz &&
    { codex plugin marketplace remove forum-ai-mp-mcp >/dev/null 2>&1; codex plugin marketplace add ~/.codex/mp-mcp; } &&
    codex plugin add mp-mcp@forum-ai-mp-mcp &&
-   codex mcp remove materials-project >/dev/null &&
+   { codex mcp remove materials-project >/dev/null 2>&1 || true; } &&
    cat >> ~/.codex/config.toml << 'EOF'
 
    [mcp_servers.materials-project]
@@ -73,13 +76,13 @@ Find your app below and follow its steps in order. Each section also shows how t
    EOF
    ```
 
-   This installs the Materials Project skill and connects Codex to the server with your key. It does not need git or the Xcode developer tools. Running it again is safe, and it is also how you update. If the terminal says the `codex` command is not found, [install Codex](https://developers.openai.com/codex/cli) and run the block again.
+   This installs the Materials Project skill and connects Codex to the server with your key. It does not need git or the Xcode developer tools. Running it again with your key is safe, and it is also how you update. If the terminal says the `codex` command is not found, [install Codex](https://developers.openai.com/codex/cli) and run the block again.
 
 2. **In a terminal**, run `codex`. **Inside Codex**, type `/mcp` and confirm **materials-project** is listed as connected.
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
    codex plugin remove mp-mcp@forum-ai-mp-mcp
