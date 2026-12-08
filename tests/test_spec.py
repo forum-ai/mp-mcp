@@ -37,3 +37,12 @@ def test_load_spec_sends_user_agent(monkeypatch):
     assert source == "https://api.materialsproject.org/openapi.json" and "/materials/summary/" in data["paths"]
     ua = seen["headers"]["user-agent"]
     assert ua.startswith("mp-mcp/") and "mp-api/" in ua
+
+
+def test_load_spec_falls_back_to_bundled_snapshot_on_error(monkeypatch):
+    def boom(url, **kw):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(spec.httpx, "get", boom)
+    data, source = spec.load_spec("https://api.materialsproject.org/openapi.json")
+    assert source == "bundled snapshot" and "/materials/summary/" in data["paths"]

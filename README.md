@@ -2,7 +2,8 @@
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/ci.yml?branch=main&label=tests)](https://github.com/forum-ai/mp-mcp/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/codecov/c/github/forum-ai/mp-mcp/main?label=coverage)](https://app.codecov.io/gh/forum-ai/mp-mcp)
-[![Deploy](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/deploy.yml?branch=main&label=deploy)](https://github.com/forum-ai/mp-mcp/actions/workflows/deploy.yml) <!-- lint badge goes here -->
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Deploy](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/deploy.yml?branch=main&label=deploy)](https://github.com/forum-ai/mp-mcp/actions/workflows/deploy.yml)
 [![Server](https://img.shields.io/website?url=https%3A%2F%2Fmp.forum-ai.org%2Fhealth&label=server&up_message=up&down_message=down)](https://mp.forum-ai.org/health)
 [![Release](https://img.shields.io/github/v/release/forum-ai/mp-mcp?label=release)](https://github.com/forum-ai/mp-mcp/releases/latest)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fforum-ai%2Fmp-mcp%2Fmain%2Fpyproject.toml)](https://github.com/forum-ai/mp-mcp/blob/main/pyproject.toml)

@@ -18,18 +18,19 @@ import os
 import secrets
 import time
 import warnings
+from collections.abc import Callable
 from contextlib import contextmanager
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from unittest import mock
 
 from monty.json import MontyEncoder
 
-INLINE_LIMIT = int(os.environ.get("MP_MCP_INLINE_BYTES", 50_000))
-LINK_TTL = int(os.environ.get("MP_MCP_LINK_TTL", 3600))
-MAX_OBJECT_BYTES = int(os.environ.get("MP_MCP_MAX_OBJECT_BYTES", 50_000_000))
-STORE_BYTES = int(os.environ.get("MP_MCP_STORE_BYTES", 256_000_000))
+INLINE_LIMIT = int(os.environ.get("MP_MCP_INLINE_BYTES", "50_000"))
+LINK_TTL = int(os.environ.get("MP_MCP_LINK_TTL", "3600"))
+MAX_OBJECT_BYTES = int(os.environ.get("MP_MCP_MAX_OBJECT_BYTES", "50_000_000"))
+STORE_BYTES = int(os.environ.get("MP_MCP_STORE_BYTES", "256_000_000"))
 SKIP = {"get_data_by_id", "get_database_version", "get_emmet_version", "get_download_info"}
 STRUCTURE_FORMATS = ("cif", "poscar")
 LIST_ROWS = 50  # rows shown when summarizing a list of objects
@@ -80,7 +81,7 @@ def discover() -> dict[str, Callable]:
             for route in dir(g) if g is not None else []:
                 try:
                     r = getattr(g, route)  # routes are built lazily here, and some warn
-                except Exception:
+                except Exception:  # noqa: BLE001, S112
                     continue
                 if not route.startswith("_") and hasattr(r, "search"):
                     found |= _getters(r, f"{group}.{route}.")
@@ -117,12 +118,10 @@ def call(api_key: str, method: str, args: dict[str, Any]) -> Any:
 def unwrap(obj: Any) -> Any:
     """mp-api returns some objects as emmet-core models (PhononBS, PhononDOS) that carry the
     pymatgen object under to_pmg (a cached property, or a method). Use the pymatgen one."""
-    pmg = getattr(obj, "to_pmg", None)
-    if pmg is None:
-        return obj
     try:
-        return pmg() if callable(pmg) else pmg
-    except Exception:
+        pmg = getattr(obj, "to_pmg", None)
+        return obj if pmg is None else (pmg() if callable(pmg) else pmg)
+    except Exception:  # noqa: BLE001
         return obj
 
 
@@ -142,7 +141,7 @@ def _png(plot: Callable[[], Any]) -> bytes | None:
         fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
         plt.close(fig)
         return buf.getvalue()
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -200,8 +199,8 @@ def _volumetric(v) -> str:  # Chgcar and friends: never serialize the grid for a
 
 def _wulff(w) -> str:  # WulffShape.structure is a one-atom placeholder, so no formula here
     facets = sorted(w.miller_energy_dict.items(), key=lambda kv: -w.area_fraction_dict.get(kv[0], 0))
-    lines = [f"Wulff shape: weighted surface energy {w.weighted_surface_energy:.3f} J/m2, "
-             f"anisotropy {w.anisotropy:.3f}, shape factor {w.shape_factor:.3f}",
+    lines = [(f"Wulff shape: weighted surface energy {w.weighted_surface_energy:.3f} J/m2, "
+              f"anisotropy {w.anisotropy:.3f}, shape factor {w.shape_factor:.3f}"),
              "  facet  surface energy (J/m2)  area fraction"]
     lines += [f"  {''.join(map(str, hkl)):>5}  {e:21.3f}  {w.area_fraction_dict.get(hkl, 0):13.3f}" for hkl, e in facets]
     return "\n".join(lines)
@@ -244,9 +243,9 @@ def _rows() -> list[tuple[type, str, Callable[[Any], str]]]:
     from pymatgen.entries.computed_entries import ComputedEntry
 
     return [
-        (PourbaixEntry, "Pourbaix entries (solids and aqueous ions; build the diagram with "
-                        "pymatgen.analysis.pourbaix_diagram.PourbaixDiagram from the json)",
-         lambda e: (f"{str(e.entry_id or '-'):>14}  {str(e.name):>22}  E {float(e.energy):8.3f} eV  "
+        (PourbaixEntry, ("Pourbaix entries (solids and aqueous ions; build the diagram with "
+                         "pymatgen.analysis.pourbaix_diagram.PourbaixDiagram from the json)"),
+         lambda e: (f"{(e.entry_id or '-')!s:>14}  {e.name!s:>22}  E {float(e.energy):8.3f} eV  "
                     f"npH {float(e.npH):5.1f}  nPhi {float(e.nPhi):5.1f}  nH2O {float(e.nH2O):5.1f}")),
         (ComputedEntry, "entries", lambda e: f"{e.entry_id}  {e.composition.reduced_formula}  {e.energy_per_atom:.4f} eV/atom"),
     ]
@@ -256,7 +255,7 @@ def summarize(obj: Any) -> tuple[str, bytes | None]:
     """A few readable lines about the object, plus a PNG plot where pymatgen draws one."""
     for cls, text, plot in _summaries():
         if isinstance(obj, cls):
-            return text(obj), _png(lambda: plot(obj)) if plot else None
+            return text(obj), _png(partial(plot, obj)) if plot else None
     if isinstance(obj, list) and obj:
         for cls, what, row in _rows():
             if all(isinstance(e, cls) for e in obj):

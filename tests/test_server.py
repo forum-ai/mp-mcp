@@ -127,6 +127,22 @@ def test_basic_auth_is_not_taken_as_a_key(monkeypatch):
         keys.api_key()
 
 
+def test_local_key_falls_back_to_pymatgen_settings(monkeypatch):
+    from pymatgen.core import SETTINGS
+
+    from mp_mcp import keys
+
+    monkeypatch.delenv("MP_MCP_HOSTED", raising=False)
+    monkeypatch.delenv("MP_API_KEY", raising=False)
+    monkeypatch.setattr(keys, "get_http_headers", lambda **kw: {})
+    monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", "pmg-key")
+    assert keys.api_key() == "pmg-key"
+    for bad in ("", 123):
+        monkeypatch.setitem(SETTINGS, "PMG_MAPI_KEY", bad)
+        with pytest.raises(keys.MissingKey):
+            keys.api_key()
+
+
 async def test_get_object_summary_and_large_json(mcp, monkeypatch, tmp_path):
     from pymatgen.core import Lattice, Structure
 
@@ -159,6 +175,7 @@ async def test_query_omits_fields_and_sort_safely(mcp, mp_api):
 
 async def test_query_survives_bad_upstream_payloads(mcp, monkeypatch):
     import httpx
+
     from mp_mcp import server as srv
 
     answers = iter([httpx.Response(200, text="<html>down</html>"), httpx.Response(200, json=[{"x": 1}]),
@@ -193,6 +210,7 @@ async def test_get_object_cif_and_size_guards(mcp, monkeypatch, tmp_path):
 
 async def test_get_object_times_out(mcp, monkeypatch):
     import time
+
     from mp_mcp import server as srv
 
     monkeypatch.setattr(srv, "TIMEOUT", 0.2)

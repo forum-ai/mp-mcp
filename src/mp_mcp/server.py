@@ -34,16 +34,16 @@ from mp_mcp.keys import MissingKey, api_key, hosted, user_agent
 
 log = logging.getLogger("mp_mcp")
 
-MAX_ROWS = int(os.environ.get("MP_MCP_MAX_ROWS", 500))
-MAX_CHARS = int(os.environ.get("MP_MCP_MAX_CHARS", 20_000))
-TIMEOUT = float(os.environ.get("MP_MCP_TIMEOUT", 55))  # under the 60 s most clients wait, so our message arrives first
+MAX_ROWS = int(os.environ.get("MP_MCP_MAX_ROWS", "500"))
+MAX_CHARS = int(os.environ.get("MP_MCP_MAX_CHARS", "20_000"))
+TIMEOUT = float(os.environ.get("MP_MCP_TIMEOUT", "55"))  # under the 60 s most clients wait, so our message arrives first
 ID_FORMAT = os.environ.get("MP_MCP_ID_FORMAT", "")  # empty: ids as MP stores them (AlphaIDs); "legacy" asks for mp-149 form on every query
 DOCS_MCP = os.environ.get("MP_MCP_DOCS_URL", "https://docs.materialsproject.org/~gitbook/mcp")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 # Every tool is read-only, and asks Claude Code to load it up front rather than behind its
 # tool-search step: with the definitions deferred, a model that also has a shell tends to
 # write an mp-api script instead of searching for the tool. Seven small tools cost little.
-TOOL = dict(annotations=READ_ONLY, meta={"anthropic/alwaysLoad": True})
+TOOL = {"annotations": READ_ONLY, "meta": {"anthropic/alwaysLoad": True}}
 
 # The query tool's own arguments, and the query-string names an endpoint may declare for them.
 # An argument is sent only under a name the endpoint's spec lists; the first match wins.
@@ -267,7 +267,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
                 obj = await anyio.to_thread.run_sync(objects.call, k, method, args or {}, abandon_on_cancel=True)
             except TypeError as exc:
                 raise ToolError(f"Bad arguments for {method}: {exc}") from None
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 raise ToolError(f"{method} failed: {type(exc).__name__}" + (f": {exc}" if str(exc) else "")) from None
         if scope.cancelled_caught:
             raise ToolError(f"{method} took longer than {TIMEOUT:.0f} s. Narrow the request (a smaller chemical system, "
@@ -328,7 +328,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             try:
                 async with Client(DOCS_MCP, timeout=TIMEOUT) as c:
                     r = await c.call_tool(tool, args)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 raise ToolError(f"MP docs server unavailable ({exc}). Try https://docs.materialsproject.org/llms.txt") from None
             return "\n".join(getattr(b, "text", "") for b in r.content)
 
@@ -354,7 +354,7 @@ def main() -> None:
     ap.add_argument("--transport", choices=["stdio", "http"], default=os.environ.get("MP_MCP_TRANSPORT", "stdio"))
     ap.add_argument("--host", default=os.environ.get("HOST"),
                     help="HTTP listen address. Default: 0.0.0.0 when MP_MCP_HOSTED=1, else 127.0.0.1 (the server's own key must not be reachable from other machines)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO)
     server = build_server()
