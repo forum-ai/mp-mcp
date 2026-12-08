@@ -278,7 +278,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             except TypeError as exc:
                 raise ToolError(str(exc)) from None
         if format == "summary":
-            text, png = await anyio.to_thread.run_sync(objects.summarize, obj)
+            text, png = await anyio.to_thread.run_sync(objects.summarize, obj, ID_FORMAT)
             return [_t(text), Image(data=png, format="png")] if png else [_t(text)]
         try:
             data = await anyio.to_thread.run_sync(objects.to_json, obj)

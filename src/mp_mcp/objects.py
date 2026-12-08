@@ -176,10 +176,28 @@ def _phonon_dos_plot(dos):
     return p.get_plot()
 
 
-def _phase_diagram(pd) -> str:
+def _entry_id(eid: Any, id_format: str = "", default: str = "no id") -> str:
+    """Format an EntryID as '<material_id>, <functional>' using id_format, or return plain ids as strings and missing ids as default."""
+    if not eid:
+        return default
+    identifier = getattr(eid, "identifier", None)
+    suffix = getattr(eid, "suffix", None)
+    if not identifier or not suffix:
+        return str(eid)
+    from emmet.core.mpid import AlphaID
+
+    try:
+        alpha = AlphaID(identifier, padlen=8)
+        mid = alpha.string if id_format == "legacy" else str(alpha)
+    except (ValueError, TypeError):
+        mid = str(identifier)
+    return f"{mid}, {getattr(suffix, 'value', suffix)}"
+
+
+def _phase_diagram(pd, id_format: str = "") -> str:
     stable = sorted(pd.stable_entries, key=lambda e: e.composition.reduced_formula)
     lines = [f"Phase diagram of {'-'.join(sorted(map(str, pd.elements)))}: {len(stable)} stable phases"]
-    lines += [f"  {e.composition.reduced_formula} ({getattr(e, 'entry_id', None) or 'no id'}): formation energy "
+    lines += [f"  {e.composition.reduced_formula} ({_entry_id(getattr(e, 'entry_id', None), id_format)}): formation energy "
               f"{pd.get_form_energy_per_atom(e):.3f} eV/atom" for e in stable]
     return "\n".join(lines)
 
@@ -237,7 +255,7 @@ def _summaries() -> list[tuple[type, Callable[[Any], str], Callable[[Any], Any] 
 
 
 @cache
-def _rows() -> list[tuple[type, str, Callable[[Any], str]]]:
+def _rows() -> list[tuple[type, str, Callable[[Any, str], str]]]:
     """(type, what to call them, one-line row) for lists of objects."""
     from pymatgen.analysis.pourbaix_diagram import PourbaixEntry
     from pymatgen.entries.computed_entries import ComputedEntry
@@ -245,21 +263,25 @@ def _rows() -> list[tuple[type, str, Callable[[Any], str]]]:
     return [
         (PourbaixEntry, ("Pourbaix entries (solids and aqueous ions; build the diagram with "
                          "pymatgen.analysis.pourbaix_diagram.PourbaixDiagram from the json)"),
-         lambda e: (f"{(e.entry_id or '-')!s:>14}  {e.name!s:>22}  E {float(e.energy):8.3f} eV  "
-                    f"npH {float(e.npH):5.1f}  nPhi {float(e.nPhi):5.1f}  nH2O {float(e.nH2O):5.1f}")),
-        (ComputedEntry, "entries", lambda e: f"{e.entry_id}  {e.composition.reduced_formula}  {e.energy_per_atom:.4f} eV/atom"),
+         lambda e, fmt: (f"{_entry_id(e.entry_id, fmt, '-'):>14}  {e.name!s:>22}  E {float(e.energy):8.3f} eV  "
+                         f"npH {float(e.npH):5.1f}  nPhi {float(e.nPhi):5.1f}  nH2O {float(e.nH2O):5.1f}")),
+        (ComputedEntry, "entries",
+         lambda e, fmt: f"{_entry_id(e.entry_id, fmt, '-')}  {e.composition.reduced_formula}  {e.energy_per_atom:.4f} eV/atom"),
     ]
 
 
-def summarize(obj: Any) -> tuple[str, bytes | None]:
-    """A few readable lines about the object, plus a PNG plot where pymatgen draws one."""
+def summarize(obj: Any, id_format: str | None = None) -> tuple[str, bytes | None]:
+    """A few readable lines about the object, plus a PNG plot where pymatgen draws one.
+    id_format sets entry id formatting ('legacy' or padded AlphaID) and defaults to MP_MCP_ID_FORMAT."""
+    fmt = os.environ.get("MP_MCP_ID_FORMAT", "") if id_format is None else id_format
     for cls, text, plot in _summaries():
         if isinstance(obj, cls):
-            return text(obj), _png(partial(plot, obj)) if plot else None
+            out = text(obj, fmt) if text is _phase_diagram else text(obj)
+            return out, _png(partial(plot, obj)) if plot else None
     if isinstance(obj, list) and obj:
         for cls, what, row in _rows():
             if all(isinstance(e, cls) for e in obj):
-                lines = [f"{len(obj)} {what}"] + [f"  {row(e)}" for e in obj[:LIST_ROWS]]
+                lines = [f"{len(obj)} {what}"] + [f"  {row(e, fmt)}" for e in obj[:LIST_ROWS]]
                 if len(obj) > LIST_ROWS:
                     lines.append(f"  ... {len(obj) - LIST_ROWS} more; ask for json for all")
                 return "\n".join(lines), None
