@@ -59,7 +59,7 @@ materials and molecules. Use these tools for any question about a material's sta
 gap, band structure, elastic, dielectric, magnetic, phonon, electrode or surface properties, \
 synthesis or similar materials, and use them instead of writing mp-api or REST code: what \
 would be a script with an environment, a key file and an install step is one query call here. \
-Work in this order: list_endpoints, describe_endpoint for \
+Work in this order: list_endpoints (search finds which endpoints have a field), describe_endpoint for \
 the one you need, then query with a few fields and a small limit, always including formula_pretty beside \
 material_id so results carry a readable name. /materials/summary/ holds \
 most properties of a material in one document (energy_above_hull, band_gap, is_stable, bulk_modulus, \
@@ -140,12 +140,38 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         """The query-string name this endpoint declares for one of query's arguments, or None."""
         return next((n for n in CONTROL[arg] if ep.has_param(n)), None)
 
+    def _norm(text: str) -> str:
+        return text.replace("_", " ").strip().lower()
+
+    def matching(ep: spec.Endpoint, search: str) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """The filters and returned fields of ep whose name or description contains search
+        (case-insensitive, treating underscores and spaces alike). All of them when search is empty."""
+        s = _norm(search)
+
+        def keep(name: str, info: dict[str, Any]) -> bool:
+            return not s or s in _norm(name) or s in _norm(info.get("description", ""))
+
+        params = [p for p in ep.params if not p["name"].startswith("_") and keep(p["name"], p)]
+        return params, {n: f for n, f in ep.fields.items() if keep(n, f)}
+
     @mcp.tool(**TOOL)
-    def list_endpoints():
+    def list_endpoints(
+        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'thermal_conductivity'")] = "",
+    ):
         """List every Materials Project REST endpoint with a one-line summary.
-        Each path can be passed to describe_endpoint and query."""
-        lines = [f"{ep.method} {ep.path}  {ep.summary}" for ep in eps.values()]
-        return f"{len(lines)} endpoints (MP API, {source}):\n" + "\n".join(lines)
+        With search, list only the endpoints that have a filter or returned field whose name or
+        description contains it, and name those matches. Each path can be passed to describe_endpoint and query."""
+        if not _norm(search):
+            lines = [f"{ep.method} {ep.path}  {ep.summary}" for ep in eps.values()]
+            return f"{len(lines)} endpoints (MP API, {source}):\n" + "\n".join(lines)
+        lines = []
+        for ep in eps.values():
+            params, fields = matching(ep, search)
+            if names := sorted({p["name"] for p in params} | set(fields)):
+                lines.append(f"{ep.method} {ep.path}  {ep.summary}\n  matches: {', '.join(names)}")
+        if not lines:
+            return f"No endpoint has a filter or returned field matching {search!r}. Try a shorter word."
+        return f"Endpoints with a filter or returned field matching {search!r} ({len(lines)}, MP API, {source}):\n" + "\n".join(lines)
 
     @mcp.tool(**TOOL)
     def describe_endpoint(
@@ -156,13 +182,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         return, each with type and description, all read from the MP API's own spec. Parameters
         starting with _ control paging and projection; query sets _fields and _limit for you."""
         ep = endpoint(path)
-        s = search.lower()
-
-        def keep(name: str, info: dict[str, Any]) -> bool:
-            return not s or s in name.lower() or s in info.get("description", "").lower()
-
-        params = [p for p in ep.params if not p["name"].startswith("_") and keep(p["name"], p)]
-        fields = {n: f for n, f in ep.fields.items() if keep(n, f)}
+        params, fields = matching(ep, search)
         out = [f"{ep.method} {ep.path}  {ep.summary}", "", f"Filters ({len(params)}):"]
         out += [f"  {p['name']} ({p['type']}): {p['description']}" for p in params]
         if ep.body:
