@@ -97,33 +97,27 @@ Antigravity CLI is Google's successor to Gemini CLI; Google moved its free and G
 
 **Add it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), paste this block and press Enter:
 
    ```bash
-   agy plugin install https://github.com/forum-ai/mp-mcp
-   ```
-   The plugin arrives switched off.
-
-   If the terminal says `agy: command not found`, install the Antigravity CLI first — it is a separate install from the Antigravity app:
-
-   ```bash
-   # Linux and macOS
-   curl -fsSL https://antigravity.google/cli/install.sh | bash
-   # macOS with Homebrew
-   brew install --cask antigravity-cli
-   # Windows (PowerShell)
-   irm https://antigravity.google/cli/install.ps1 | iex
+   curl -fsSL --create-dirs -o ~/.gemini/config/mp-mcp.tar.gz https://github.com/forum-ai/mp-mcp/archive/refs/heads/main.tar.gz &&
+   rm -rf ~/.gemini/config/mp-mcp.new && mkdir -p ~/.gemini/config/mp-mcp.new ~/.gemini/config/plugins &&
+   tar -xzf ~/.gemini/config/mp-mcp.tar.gz -C ~/.gemini/config/mp-mcp.new --strip-components 1 &&
+   rm -rf ~/.gemini/config/plugins/mp-mcp && mv ~/.gemini/config/mp-mcp.new ~/.gemini/config/plugins/mp-mcp &&
+   rm -f ~/.gemini/config/mp-mcp.tar.gz
    ```
 
-2. **In Antigravity**, type `/plugin` and turn on **Materials Project**. (In the Antigravity app, the same switch is under Customizations → Installed.)
+   This installs the plugin for both the Antigravity CLI and the Antigravity app. It does not need git or the Xcode developer tools. Run this block again any time to update. The plugin arrives switched off.
+
+2. Turn on **Materials Project**. **In the Antigravity app**, open **Customizations → Installed** and switch it on. **For the Antigravity CLI**, run `agy` in a terminal, type `/plugin`, and switch it on (if `agy` is not installed, see the [Antigravity getting started guide](https://antigravity.google/docs/getting-started)).
 3. **In Antigravity**, paste your API key when asked.
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
-   agy plugin uninstall mp-mcp
+   { agy plugin uninstall mp-mcp >/dev/null 2>&1 || true; } && rm -rf ~/.gemini/config/plugins/mp-mcp
    ```
 
 ### Other platforms
