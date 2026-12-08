@@ -62,7 +62,7 @@ would be a script with an environment, a key file and an install step is one que
 Work in this order: list_endpoints, describe_endpoint for \
 the one you need, then query with a few fields and a small limit, always including formula_pretty beside \
 material_id so results carry a readable name. /materials/summary/ holds \
-most properties of a material in one document (energy_above_hull, band_gap, is_stable, k_vrh, \
+most properties of a material in one document (energy_above_hull, band_gap, is_stable, bulk_modulus, \
 ordering, ...); /materials/thermo/ returns one document per functional (thermo_types). For a \
 count, query with limit=1 and read the total; for more rows than the limit, pass _skip in params. \
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
@@ -343,7 +343,9 @@ def main() -> None:
         if not hosted():
             log.warning("Serving over HTTP without MP_MCP_HOSTED=1: callers without a key use this server's key. "
                         "Listening on %s only.", host)
-        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True)
+        # Outlast the AWS load balancer's 60 s idle timeout (uvicorn default: 5 s).
+        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True,
+                   uvicorn_config={"timeout_keep_alive": 75})
     else:
         server.run()
 

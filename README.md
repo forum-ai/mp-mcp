@@ -2,7 +2,7 @@
 
 Connect an AI app to the [Materials Project](https://materialsproject.org) and ask about its data in plain language. The app can look up properties of known materials, find materials that meet your criteria, and fetch band structures, phonons, phase diagrams and crystal structure files. Each answer names the Materials Project ID of every material it used, so you can check it on the website.
 
-**Which apps work.** Claude Code works today; it is Anthropic's assistant that runs in a terminal window. Codex and Antigravity have steps below, and Gemini CLI, VS Code and Cursor have steps in [Installation on other platforms](OTHER_PLATFORMS.md), but those steps have not been tried yet. If one fails, please [open an issue](https://github.com/forum-ai/mp-mcp/issues). The chat in the Claude desktop app, claude.ai in a browser and ChatGPT can't be connected yet.
+**Which apps work.** Claude Code works today; it is Anthropic’s assistant that runs in a terminal window. Codex and Antigravity have steps below, and Gemini CLI, VS Code and Cursor have steps in [Installation on other platforms](OTHER_PLATFORMS.md). If one fails, please [open an issue](https://github.com/forum-ai/mp-mcp/issues). The chat in the Claude desktop app, claude.ai in a browser and ChatGPT can't be connected yet.
 
 ## Before you start: get your free API key
 
@@ -53,29 +53,58 @@ Find your app below and follow its steps in order. Each section also shows how t
    claude plugin marketplace remove forum-ai-mp-mcp
    ```
 
-### Codex (not yet tried)
+### Codex
 
 **Add it**
 
-1. **In a terminal**, add the FORUM-AI plugin list:
+1. **In a terminal** (macOS: Terminal.app), run:
 
    ```bash
    codex plugin marketplace add forum-ai/mp-mcp
    ```
 
-2. **In Codex**, type `/plugins`. In the list that opens, choose **Materials Project** and install it.
-3. **In Codex**, paste your API key when asked.
+   If this fails with a message about `git` or developer tools, run
+   `xcode-select --install`, finish that install, and try again.
+
+2. **In a terminal**, run `codex` to open Codex. **Inside Codex**, type
+   `/plugins`, open the **forum-ai-mp-mcp** tab, select **mp-mcp**, press
+   Enter, and choose **Install plugin**. This installs the Materials Project
+   skill. Codex does not ask for your API key here. The next step adds it.
+   
+3. Press Ctrl+C twice to leave Codex. **Back in the terminal**,
+paste this
+   whole block as one command, replacing `YOUR_MP_KEY` with your API key
+   before pressing Enter (keep the quote marks around it). If you have
+   installed before, first open `~/.codex/config.toml` in a text editor and
+   delete any existing `[mcp_servers.materials-project]` block, so it is not
+   appended twice.
+
+   ```bash
+   cat >> ~/.codex/config.toml << 'EOF'
+
+   [mcp_servers.materials-project]
+   url = "https://mp.forum-ai.org/mcp"
+   http_headers = { "X-API-KEY" = "YOUR_MP_KEY" }
+   EOF
+   ```
+
+4. **In a terminal**, run `codex` again. **Inside Codex**, type `/mcp` and
+   confirm **materials-project** is listed as connected.
 
 **Remove it**
 
-1. **In Codex**, type `/plugins`, choose **Materials Project**, and uninstall it.
-2. Optional, **in a terminal**: remove the FORUM-AI plugin list as well:
+1. **In a terminal**, run:
 
    ```bash
+   codex plugin remove mp-mcp@forum-ai-mp-mcp
    codex plugin marketplace remove forum-ai-mp-mcp
    ```
 
-### Antigravity (not yet tried)
+2. **In a text editor**, open `~/.codex/config.toml` and delete the
+   `[mcp_servers.materials-project]` block (three lines). Start `codex`
+   again; `/mcp` should no longer list materials-project.
+
+### Antigravity
 
 Antigravity CLI is Google's successor to Gemini CLI; Google moved its free and Google AI Pro and Ultra users to it in June 2026 ([announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli)).
 
@@ -86,8 +115,18 @@ Antigravity CLI is Google's successor to Gemini CLI; Google moved its free and G
    ```bash
    agy plugin install https://github.com/forum-ai/mp-mcp
    ```
-
    The plugin arrives switched off.
+
+   If the terminal says `agy: command not found`, install the Antigravity CLI first — it is a separate install from the Antigravity app:
+
+   ```bash
+   # Linux and macOS
+   curl -fsSL https://antigravity.google/cli/install.sh | bash
+   # macOS with Homebrew
+   brew install --cask antigravity-cli
+   # Windows (PowerShell)
+   irm https://antigravity.google/cli/install.ps1 | iex
+   ```
 
 2. **In Antigravity**, type `/plugin` and turn on **Materials Project**. (In the Antigravity app, the same switch is under Customizations → Installed.)
 3. **In Antigravity**, paste your API key when asked.
