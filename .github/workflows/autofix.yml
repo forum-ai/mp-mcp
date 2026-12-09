@@ -143,9 +143,13 @@ jobs:
             4. Write .autofix_summary.md, then run `${{ runner.temp }}/gate/autofix_publish.sh`
                once, with no arguments, even if you changed nothing. It checks your change,
                commits it, and posts the result.
+          # dontAsk denies any tool these lists don't allow. The action's default,
+          # auto mode, lets a model decide instead.
           claude_args: >-
             --max-turns 60
+            --permission-mode dontAsk
             --allowedTools "Read,Grep,Glob,Edit,Write,MultiEdit,Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git blame:*),Bash(git rm:*),Bash(${{ runner.temp }}/gate/autofix_publish.sh)"
+            --disallowedTools "Bash(*--output*)"
 
       # If Claude never got to the gate, say so where it was asked for.
       - name: Report if nothing was published

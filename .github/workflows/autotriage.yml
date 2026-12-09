@@ -146,7 +146,10 @@ jobs:
                is necessary. If the script refuses a comment as too long, shorten it and post again.
             5. Finish with a short summary table: PR number, title, action taken, reason.
                List any PRs left unprocessed because of the limit.
+          # dontAsk denies any tool these lists don't allow. The action's default,
+          # auto mode, lets a model decide instead.
           claude_args: >-
             --max-turns 150
+            --permission-mode dontAsk
             --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr edit:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/autotriage_comment.sh:*),Bash(git log:*),Bash(git blame:*),Bash(.github/autotriage_guard.sh:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,Bash(*--output*)"
