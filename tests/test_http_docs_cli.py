@@ -47,7 +47,7 @@ async def test_hosted_download_link_and_object_route(mcp, monkeypatch):
 
         now = objects.time.time()
         with monkeypatch.context() as m:
-            m.setattr(objects.time, "time", lambda: now + objects.LINK_TTL + 10)
+            m.setattr(objects, "time", SimpleNamespace(time=lambda: now + objects.LINK_TTL + 10))
             expired = c.get(f"/objects/{token}")
         assert expired.status_code == 404
         assert expired.json() == {"error": "expired or unknown link"}
@@ -132,3 +132,11 @@ def test_main_runs_stdio_and_http_with_safe_host_defaults(monkeypatch, caplog):
     monkeypatch.setattr(sys, "argv", ["mp-mcp", "--transport", "http", "--host", "10.0.0.5"])
     srv.main()
     assert runs[-1][1]["host"] == "10.0.0.5"
+
+    monkeypatch.setenv("MP_MCP_TRANSPORT", "http")
+    monkeypatch.setenv("HOST", "127.0.0.2")
+    monkeypatch.setenv("PORT", "9002")
+    monkeypatch.setattr(sys, "argv", ["mp-mcp"])
+    srv.main()
+    assert runs[-1][1]["transport"] == "http"
+    assert runs[-1][1]["host"] == "127.0.0.2" and runs[-1][1]["port"] == 9002

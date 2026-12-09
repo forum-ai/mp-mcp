@@ -9,10 +9,15 @@ from mp_mcp import server as srv
 from tests.conftest import call, payload, text
 
 
-async def test_describe_endpoint_lists_post_request_body(mcp):
+async def test_describe_endpoint_lists_post_request_body_and_zero_match_search(mcp):
     desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/core/find_structure/"}))
     assert "POST /materials/core/find_structure/" in desc
     assert "Request body:" in desc
+
+    zero = text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": "no_such_field"}))
+    assert "Filters (0):" in zero
+    assert "Returned fields (0), for the fields argument of query:" in zero
+    assert "not described in MP's spec" not in zero
 
 
 async def test_query_passes_sort(mcp, mp_api):
@@ -34,6 +39,21 @@ async def test_query_sends_post_body(mcp, monkeypatch):
     assert seen["method"] == "POST"
     assert seen["body"] == {"@class": "Structure"}
     assert payload(out) == ["mp-149"]
+
+
+@pytest.mark.parametrize("body, expected", [
+    ({"data": [], "meta": {"total_doc": 0}}, "0 matches; 0 returned.\n[]"),
+    ({"data": None}, "? matches; 0 returned.\n[]"),
+])
+async def test_query_handles_empty_results(mcp, monkeypatch, body, expected):
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        srv.httpx,
+        "AsyncClient",
+        lambda **kw: real(transport=httpx.MockTransport(lambda req: httpx.Response(200, json=body)), **kw),
+    )
+    out = await call(mcp, "query", {"path": "/materials/summary/", "fields": ["material_id"]})
+    assert text(out) == expected and payload(out) == []
 
 
 @pytest.mark.parametrize("outcome, expected", [

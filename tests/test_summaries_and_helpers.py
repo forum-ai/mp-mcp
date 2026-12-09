@@ -1,7 +1,15 @@
 import httpx
 import numpy as np
+import pytest
 
 from mp_mcp import keys, objects, spec
+
+
+@pytest.fixture
+def si():
+    from pymatgen.core import Lattice, Structure
+
+    return Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
 
 
 def test_version_returns_unknown_for_missing_package():
@@ -47,12 +55,10 @@ def test_call_walks_dotted_methods_and_unwraps(monkeypatch):
     assert objects.call("my-key", "materials.thermo.get_nested", {"chemsys": "Li-O"}) == "unwrapped-value"
 
 
-def test_complete_dos_summary_plots_element_dos():
-    from pymatgen.core import Lattice, Structure
+def test_complete_dos_summary_plots_element_dos(si):
     from pymatgen.electronic_structure.core import Orbital, Spin
     from pymatgen.electronic_structure.dos import CompleteDos, Dos
 
-    si = Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
     energies = np.linspace(-5, 5, 51)
     densities = np.where(np.abs(energies) > 1, 1.0, 0.0)
     total = Dos(0.0, energies, {Spin.up: densities})
@@ -64,11 +70,9 @@ def test_complete_dos_summary_plots_element_dos():
     assert png and png.startswith(b"\x89PNG")
 
 
-def test_phonon_band_structure_summary():
-    from pymatgen.core import Lattice, Structure
+def test_phonon_band_structure_summary(si):
     from pymatgen.phonon.bandstructure import PhononBandStructureSymmLine
 
-    si = Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
     qpoints = [[0.0, 0.0, 0.0], [0.5, 0.0, 0.0]]
     frequencies = np.array([[0.0, 1.0], [1.5, 2.0], [3.0, 4.0]])
     pbs = PhononBandStructureSymmLine(
@@ -86,11 +90,9 @@ def test_phonon_band_structure_summary():
     assert png and png.startswith(b"\x89PNG")
 
 
-def test_volumetric_data_summary():
-    from pymatgen.core import Lattice, Structure
+def test_volumetric_data_summary(si):
     from pymatgen.io.common import VolumetricData
 
-    si = Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
     vol = VolumetricData(si, {"total": np.zeros((2, 3, 4))})
     text, png = objects.summarize(vol)
     assert "VolumetricData for Si (1 sites): grid 2x3x4, 1 data set(s) (total)" in text
@@ -110,10 +112,7 @@ def test_entry_list_truncation_and_long_fallback_json():
     assert big_png is None
 
 
-def test_structure_text_formats_multiple_structures():
-    from pymatgen.core import Lattice, Structure
-
-    si = Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
+def test_structure_text_formats_multiple_structures(si):
     cif = objects.structure_text([si, si], "cif")
     assert "# structure 1 of 2" in cif and "# structure 2 of 2" in cif and "_cell_length_a" in cif
     poscar = objects.structure_text([si, si], "poscar")
