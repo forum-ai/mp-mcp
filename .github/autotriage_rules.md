@@ -159,7 +159,8 @@ If the PR also matches rule 3 or 4, include that in the same comment.
 
 **In conservative mode, skip this rule.** Never run the guard. When a PR
 looks ready to merge, escalate it with the summary "Looks ready to merge"
-and say what you checked.
+and say what you checked. Do the same when `.github/autotriage.conf` has
+`merge = none`.
 
 Otherwise, merge with `.github/autotriage_guard.sh <PR number>` only if
 **all** the following requirements hold. The script enforces the parts it
@@ -339,7 +340,9 @@ line:
 - Never close PRs. Never push commits. Never approve PRs.
 - If a maintainer asks you to change a PR, tell them to comment
   `@claude fix <what to change>`, which runs the autofix bot. In
-  conservative mode, say that the bot makes no changes here. Don't mention
+  conservative mode, say that the bot makes no changes here. With
+  `autofix_prs = off`, say that the bot makes no changes to PRs, so a person
+  must push them. Don't mention
   `@claude fix` or the mode when nobody asked for a change.
 - Right before acting on a PR, re-read its latest comments. Never take an
   action that contradicts a maintainer's latest word, e.g. merging a PR a
