@@ -13,10 +13,10 @@ async def test_tool_listing_is_small(mcp):
         tools = await c.list_tools()
     names = {t.name for t in tools}
     assert names == {"list_endpoints", "describe_endpoint", "query", "list_objects", "get_object"}
-    size = sum(len(json.dumps([t.name, t.description, t.inputSchema, t.outputSchema])) for t in tools)
+    size = sum(len(json.dumps([t.name, t.description, t.input_schema, t.output_schema])) for t in tools)
     assert size < 6000
     for t in tools:  # every parameter tells the model what it is
-        for name, prop in t.inputSchema.get("properties", {}).items():
+        for name, prop in t.input_schema.get("properties", {}).items():
             assert prop.get("description"), f"{t.name}.{name} has no description"
 
 
