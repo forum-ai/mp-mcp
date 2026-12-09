@@ -37,7 +37,7 @@ log = logging.getLogger("mp_mcp")
 MAX_ROWS = int(os.environ.get("MP_MCP_MAX_ROWS", "500"))
 MAX_CHARS = int(os.environ.get("MP_MCP_MAX_CHARS", "20_000"))
 TIMEOUT = float(os.environ.get("MP_MCP_TIMEOUT", "55"))  # under the 60 s most clients wait, so our message arrives first
-ID_FORMAT = os.environ.get("MP_MCP_ID_FORMAT", "")  # empty: ids as MP stores them (AlphaIDs); "legacy" asks for mp-149 form on every query
+ID_FORMAT = os.environ.get("MP_MCP_ID_FORMAT", "")  # empty: ids as MP stores them (AlphaIDs); "legacy" asks for mp-149 form on queries and get_object summaries
 DOCS_MCP = os.environ.get("MP_MCP_DOCS_URL", "https://docs.materialsproject.org/~gitbook/mcp")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 # Every tool is read-only, and asks Claude Code to load it up front rather than behind its
@@ -278,7 +278,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             except TypeError as exc:
                 raise ToolError(str(exc)) from None
         if format == "summary":
-            text, png = await anyio.to_thread.run_sync(objects.summarize, obj)
+            text, png = await anyio.to_thread.run_sync(objects.summarize, obj, ID_FORMAT)
             return [_t(text), Image(data=png, format="png")] if png else [_t(text)]
         try:
             data = await anyio.to_thread.run_sync(objects.to_json, obj)

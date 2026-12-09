@@ -246,6 +246,20 @@ async def test_query_leaves_ids_as_stored_unless_asked(mcp, mp_api, monkeypatch)
     assert "id_format" not in mp_api["params"]
 
 
+async def test_get_object_summary_honors_id_format(mcp, monkeypatch):
+    from emmet.core.types.pymatgen_types.computed_entries_adapter import EntryID
+    from pymatgen.entries.computed_entries import ComputedEntry
+
+    from mp_mcp import server as srv
+
+    entries = [ComputedEntry("Fe", -8.0, entry_id=EntryID.model_validate("mp-13-r2SCAN"))]
+    monkeypatch.setattr(srv, "ID_FORMAT", "")
+    monkeypatch.setattr(objects, "call", lambda key, method, args: entries)
+    assert "mp-aaaaaaan, r2SCAN" in text(await call(mcp, "get_object", {"method": "get_entries_in_chemsys"}))
+    monkeypatch.setattr(srv, "ID_FORMAT", "legacy")
+    assert "mp-13, r2SCAN" in text(await call(mcp, "get_object", {"method": "get_entries_in_chemsys"}))
+
+
 def test_landing_page_tells_a_person_how_to_connect(mcp):
     from starlette.testclient import TestClient
 

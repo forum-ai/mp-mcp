@@ -80,7 +80,7 @@ claude mcp add --transport http --scope user materials-project https://mp.forum-
 | `MP_MCP_INLINE_BYTES`, `MP_MCP_LINK_TTL` | `50000`, `3600` | Largest JSON object returned inline; lifetime of a download link in seconds |
 | `MP_MCP_MAX_OBJECT_BYTES`, `MP_MCP_STORE_BYTES` | `50000000`, `256000000` | Largest object served at all; memory the hosted server gives to download links (oldest go first) |
 | `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a local server writes large objects |
-| `MP_MCP_ID_FORMAT` | unset | Identifier form requested on every query, on the 25 endpoints that offer `id_format`. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. A caller's own `id_format` in `params` always wins |
+| `MP_MCP_ID_FORMAT` | unset | Identifier form for `query` (on the 25 endpoints that offer `id_format`) and entry ids in `get_object` summaries. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. On `query`, a caller's own `id_format` in `params` always wins |
 | `MP_MCP_DOCS_URL` | `https://docs.materialsproject.org/~gitbook/mcp` | MP's docs MCP server; empty to turn the docs tools off |
 
 If the live spec cannot be fetched at startup, the server uses the snapshot in `src/mp_mcp/openapi_snapshot.json` and says so in `/health`. Startup needs no network at all.
