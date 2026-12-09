@@ -15,6 +15,8 @@ from typing import Any
 
 import httpx
 
+from mp_mcp.keys import user_agent
+
 log = logging.getLogger(__name__)
 
 API_ROOT = os.environ.get("MP_API_ENDPOINT", "https://api.materialsproject.org").rstrip("/")
@@ -44,13 +46,13 @@ def load_spec(url: str | None = None, timeout: float = 15.0) -> tuple[dict[str, 
     if url == "bundled":
         return _snapshot(), "bundled snapshot"
     try:
-        r = httpx.get(url, timeout=timeout)
+        r = httpx.get(url, headers={"user-agent": user_agent()}, timeout=timeout)
         r.raise_for_status()
         data = r.json()
         if not isinstance(data, dict) or not data.get("paths"):
             raise ValueError("not an OpenAPI document")
         return data, url
-    except Exception as exc:  # network down, API down: still start
+    except Exception as exc:  # noqa: BLE001 (network down, API down: still start)
         log.warning("Could not fetch %s (%s); using the bundled snapshot", url, exc)
         return _snapshot(), "bundled snapshot"
 

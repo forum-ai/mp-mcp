@@ -9,7 +9,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 
 ## The routine
 
-1. `list_endpoints` once, then `describe_endpoint(path, search)` for the endpoint you need, with `search` set to the property word (`"gap"`, `"hull"`, `"modulus"`). It returns the exact filter names and field names; never guess them.
+1. `list_endpoints` once, then `describe_endpoint(path, search)` for the endpoint you need, with `search` set to the property word (`"gap"`, `"hull"`, `"modulus"`). It returns the exact filter names and field names; never guess them. When you do not know which endpoint holds a property, call `list_endpoints(search)` with the property word first. It names every endpoint with a matching filter or field. Do this before saying MP has no such value.
 2. `query(path, fields, params, limit, sort)` with the few fields you need and a small `limit`. The first line of the result is the total number of matches.
 3. For an object (band structure, DOS, phonons, phase diagram, structure file), `list_objects(search)` then `get_object(method, args, format)`.
 4. For how MP computes something, `docs_search(query)`.
@@ -20,13 +20,13 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 |---|---|
 | A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-149"})` |
 | Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "NaFePO4"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
-| Stable phases in a chemical system | `params={"chemsys": "Li-Fe-O", "is_stable": True}` |
+| Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "Li-Fe-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
 | A screen by property ranges | `params={"elements": "Ba,O", "nelements": 3, "is_stable": True, "band_gap_min": 2, "band_gap_max": 3}`; ranges are `<field>_min` / `<field>_max` |
 | How many materials satisfy a filter | the same `query` with `limit=1`; read the total on the first line |
 | A ranked list ("ten highest bulk moduli") | `sort="-k_vrh"` on `/materials/summary/`, and also filter `"k_vrh_min": 0` so documents without the value drop out. Only summary, electrodes, XAS and molecules support `sort`; elsewhere fetch and sort yourself |
 | What a compound decomposes into | `fields=["material_id","energy_above_hull","decomposes_to"]` |
 | Direct or indirect gap, band edges | `fields=["band_gap","is_gap_direct","vbm","cbm"]` |
-| Elastic, dielectric, magnetic, electrode, surface, provenance, XAS, synthesis data | the endpoint of that name (`/materials/elasticity/`, `/materials/dielectric/`, `/materials/magnetism/`, `/materials/insertion_electrodes/`, `/materials/surface_properties/`, `/materials/provenance/`, `/materials/xas/`, `/materials/synthesis/`); `describe_endpoint` lists its fields. Summary also carries `k_vrh`, `g_vrh`, `ordering`, `total_magnetization`, `e_total`, `n` |
+| Elastic, dielectric, magnetic, electrode, surface, provenance, XAS, synthesis data | the endpoint of that name (`/materials/elasticity/`, `/materials/dielectric/`, `/materials/magnetism/`, `/materials/insertion_electrodes/`, `/materials/surface_properties/`, `/materials/provenance/`, `/materials/xas/`, `/materials/synthesis/`); `describe_endpoint` lists its fields. Summary also carries `bulk_modulus` and `shear_modulus` (objects with `voigt`, `reuss` and `vrh`, filtered as `k_vrh_min` and so on), `ordering`, `total_magnetization`, `e_total`, `n` |
 | A structure as a file | `get_object("get_structure_by_material_id", {"material_id": "mp-149", "conventional_unit_cell": True}, format="cif")` or `"poscar"`; `format="summary"` gives formula, space group and lattice parameters |
 | Which MP entry matches a given structure | `query("/materials/core/find_structure/", body=<pymatgen Structure as_dict>)` |
 | Band structure or DOS, with a plot | `get_object("get_bandstructure_by_material_id", {"material_id": "mp-149"})` / `get_dos_by_material_id`; the summary gives gap, direct or indirect, and the transition k-points |
@@ -42,5 +42,6 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 - Ask for `formula_pretty` beside `material_id` in every `query`, so each row carries a name a person can read next to its id. Give the value with its unit, the formula and the mp-id it came from; for lists, formula, mp-id and the property per row. What a field means, its unit and how MP computed it are in `describe_endpoint` (MP's own field descriptions) and `docs_search`; take them from there rather than from memory.
 - `/materials/thermo/` returns one document per functional (`thermo_type`); filter `thermo_types` or use `/materials/summary/`, which carries one value per material.
 - When a count is the question, report the total from the first line of the result, not the number of rows returned.
+- Results may include the GNoME dataset depending on the API key's access and query settings. GNoME consists mainly of predicted structures that are stable on the convex hull. Queries that include GNoME therefore return higher total counts and a larger share of on-hull compounds than core MP. Report the counts and stability values returned by the tools.
 - MP's identifiers are AlphaIDs (`mp-aaaaaaft`) and results carry them in that form; cite them as returned. Queries accept the older `mp-149` form too. When the user gave an id in the `mp-149` form, or you are matching ids in a paper, add `"id_format": "legacy"` to `params` so the results come back in that form; otherwise leave ids as MP returns them.
 - A tool error that names a missing filter or field means the name was wrong: run `describe_endpoint` and use the name it lists.
