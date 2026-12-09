@@ -8,7 +8,6 @@
   "repository": "https://github.com/forum-ai/mp-mcp",
   "license": "BSD-3-Clause-LBNL",
   "keywords": ["materials", "materials-project", "dft", "chemistry"],
-  "category": "integrations",
   "variables": {
     "type": "object",
     "properties": {
@@ -20,5 +19,11 @@
     },
     "required": ["MP_API_KEY"]
   },
-  "mcpServers": "./.cursor-plugin/mcp.json"
+  "mcpServers": {
+    "materials-project": {
+      "type": "http",
+      "url": "https://mp.forum-ai.org/mcp",
+      "headers": { "X-API-KEY": "${MP_API_KEY}" }
+    }
+  }
 }

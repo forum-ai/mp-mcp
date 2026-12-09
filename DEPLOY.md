@@ -224,12 +224,10 @@ These files are what clients install:
 | `plugin.json`, `mcp.json`, `.agents/plugins/marketplace.json` | Codex |
 | `.antigravity-plugin/plugin.json`, `mcp_config.json` | Antigravity |
 | `gemini-extension.json` | Gemini CLI |
-| `.cursor-plugin/plugin.json`, `.cursor-plugin/mcp.json` | Cursor |
+| `.cursor-plugin/plugin.json` | Cursor |
 | `skills/materials-project/SKILL.md` | all five |
 
 Each client reads only its own manifest, so the version appears in six places: `pyproject.toml` and the five `plugin.json`-style files. Claude's marketplace entry carries no version on purpose; Claude Code reads it from `.claude-plugin/plugin.json`, and setting it in both is an error.
-
-Cursor's MCP config lives in `.cursor-plugin/mcp.json` rather than the root `mcp.json`, which is Codex's: Codex sends the key through its own auth extension, while Cursor needs the `X-API-KEY` header filled from the plugin variable `MP_API_KEY`. The manifest's `mcpServers` field points Cursor at that file instead of the root one. Cursor finds the skill in `skills/` without being told.
 
 **Step 1. Set the new version, on a branch.**
 
@@ -262,7 +260,7 @@ Installed copies update this way:
 - **Gemini CLI:** it offers the update when `main` moves; `gemini extensions update mp-mcp` takes it at once.
 - **Codex:** running the README's Codex block again downloads `main` and installs it.
 - **Antigravity:** its documentation does not say how plugins installed from GitHub update; uninstalling and installing again works.
-- **Cursor:** the plugin is not yet in the Cursor Marketplace, which lists a plugin only after the Cursor team reviews it ([cursor.com/marketplace/publish](https://cursor.com/marketplace/publish)), and it has not been tried in Cursor yet. To try it, clone the repository into `~/.cursor/plugins/local/mp-mcp` (a symlink there to a checkout elsewhere is ignored), run **Developer: Reload Window**, and open **Customize**: it should list the `materials-project` skill and the MCP server `plugin-mp-mcp-materials-project`. A `git pull` in that folder and another reload takes an update. In a Teams or Enterprise marketplace, plugin variables are shared by the whole team, so every member's requests would carry one person's key; use the Marketplace listing or a local copy instead.
+- **Cursor:** the plugin is not yet in the Cursor Marketplace, which lists a plugin only after the Cursor team reviews it ([cursor.com/marketplace/publish](https://cursor.com/marketplace/publish)). To try it, clone the repository into `~/.cursor/plugins/local/mp-mcp`. Cursor skips a symlink there that points to a checkout elsewhere. Run **Developer: Reload Window** and open **Customize**. Open **Mp Mcp** there and enter the key under **Configure**. Turn on its `materials-project` MCP server if it shows as disabled. Then ask one question in a chat, as in step 5. If the Claude Code plugin is installed too, Cursor imports it under the same name, and the two share one MCP server. Turn off **Include third-party Plugins, Skills, and other configs** in Cursor's settings while you test. A `git pull` in that folder and another reload take an update. Do not add the plugin to a Teams or Enterprise marketplace. There an admin sets its variables once for the whole team, so every member's requests would carry one person's key.
 
 ## Development
 
