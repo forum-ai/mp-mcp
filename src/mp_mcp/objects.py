@@ -18,17 +18,19 @@ import os
 import secrets
 import time
 import warnings
-from functools import cache
+from collections.abc import Callable
+from contextlib import contextmanager
+from functools import cache, partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from unittest import mock
 
 from monty.json import MontyEncoder
 
-INLINE_LIMIT = int(os.environ.get("MP_MCP_INLINE_BYTES", 50_000))
-LINK_TTL = int(os.environ.get("MP_MCP_LINK_TTL", 3600))
-MAX_OBJECT_BYTES = int(os.environ.get("MP_MCP_MAX_OBJECT_BYTES", 50_000_000))
-STORE_BYTES = int(os.environ.get("MP_MCP_STORE_BYTES", 256_000_000))
+INLINE_LIMIT = int(os.environ.get("MP_MCP_INLINE_BYTES", "50_000"))
+LINK_TTL = int(os.environ.get("MP_MCP_LINK_TTL", "3600"))
+MAX_OBJECT_BYTES = int(os.environ.get("MP_MCP_MAX_OBJECT_BYTES", "50_000_000"))
+STORE_BYTES = int(os.environ.get("MP_MCP_STORE_BYTES", "256_000_000"))
 SKIP = {"get_data_by_id", "get_database_version", "get_emmet_version", "get_download_info"}
 STRUCTURE_FORMATS = ("cif", "poscar")
 LIST_ROWS = 50  # rows shown when summarizing a list of objects
@@ -39,17 +41,27 @@ class TooLarge(Exception):
 
 
 # ---------------------------------------------------------------- the client and its methods
-def _client(api_key: str, offline: bool = False):
-    """An MPRester. MPRester.__init__ calls the API's /heartbeat twice (cached per process);
-    with offline=True those calls are skipped, so the route tree can be walked with no network."""
+def _client(api_key: str):
+    """An MPRester. Building it and its routes calls the API's /heartbeat (cached per process)."""
     from mp_api.client import MPRester
-    from mp_api.client.core.client import BaseRester
 
-    if not offline:
-        return MPRester(api_key=api_key, mute_progress_bars=True)
+    from mp_mcp.keys import user_agent
+
+    # include_user_agent=False, or mp-api replaces our user-agent with its own.
+    kwargs = {"include_user_agent": False, "headers": {"user-agent": user_agent()}}
+    return MPRester(api_key=api_key, mute_progress_bars=True, **kwargs)
+
+
+@contextmanager
+def _offline():
+    """Skip mp-api's /heartbeat requests (get_emmet_version and _get_heartbeat_info), so the route
+    tree can be walked with no network. MPRester and the routes inherit _get_heartbeat_info from _Rester."""
+    from mp_api.client import MPRester
+    from mp_api.client.core.client import _Rester
+
     with mock.patch.object(MPRester, "get_emmet_version", staticmethod(lambda endpoint: None)), \
-         mock.patch.object(BaseRester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, []))):
-        return MPRester(api_key=api_key, mute_progress_bars=True)
+         mock.patch.object(_Rester, "_get_heartbeat_info", staticmethod(lambda endpoint: (None, []))):
+        yield
 
 
 def _getters(obj: Any, prefix: str = "") -> dict[str, Callable]:
@@ -60,16 +72,16 @@ def _getters(obj: Any, prefix: str = "") -> dict[str, Callable]:
 def discover() -> dict[str, Callable]:
     """Every public get_* method on MPRester and on each route under it, by dotted name.
     Needs no network: the client is built offline, only to walk its route tree."""
-    with warnings.catch_warnings():  # mp-api's own deprecation and legacy-route notices while walking
+    with warnings.catch_warnings(), _offline():  # mp-api's own deprecation and legacy-route notices while walking
         warnings.simplefilter("ignore")
-        mpr = _client("x" * 32, offline=True)
+        mpr = _client("x" * 32)
         found = _getters(mpr)
         for group in ("materials", "molecules"):
             g = getattr(mpr, group, None)
             for route in dir(g) if g is not None else []:
                 try:
                     r = getattr(g, route)  # routes are built lazily here, and some warn
-                except Exception:
+                except Exception:  # noqa: BLE001, S112
                     continue
                 if not route.startswith("_") and hasattr(r, "search"):
                     found |= _getters(r, f"{group}.{route}.")
@@ -106,12 +118,10 @@ def call(api_key: str, method: str, args: dict[str, Any]) -> Any:
 def unwrap(obj: Any) -> Any:
     """mp-api returns some objects as emmet-core models (PhononBS, PhononDOS) that carry the
     pymatgen object under to_pmg (a cached property, or a method). Use the pymatgen one."""
-    pmg = getattr(obj, "to_pmg", None)
-    if pmg is None:
-        return obj
     try:
-        return pmg() if callable(pmg) else pmg
-    except Exception:
+        pmg = getattr(obj, "to_pmg", None)
+        return obj if pmg is None else (pmg() if callable(pmg) else pmg)
+    except Exception:  # noqa: BLE001
         return obj
 
 
@@ -131,7 +141,7 @@ def _png(plot: Callable[[], Any]) -> bytes | None:
         fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
         plt.close(fig)
         return buf.getvalue()
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -166,10 +176,28 @@ def _phonon_dos_plot(dos):
     return p.get_plot()
 
 
-def _phase_diagram(pd) -> str:
+def _entry_id(eid: Any, id_format: str = "", default: str = "no id") -> str:
+    """Format an EntryID as '<material_id>, <functional>' using id_format, or return plain ids as strings and missing ids as default."""
+    if not eid:
+        return default
+    identifier = getattr(eid, "identifier", None)
+    suffix = getattr(eid, "suffix", None)
+    if not identifier or not suffix:
+        return str(eid)
+    from emmet.core.mpid import AlphaID
+
+    try:
+        alpha = AlphaID(identifier, padlen=8)
+        mid = alpha.string if id_format == "legacy" else str(alpha)
+    except (ValueError, TypeError):
+        mid = str(identifier)
+    return f"{mid}, {getattr(suffix, 'value', suffix)}"
+
+
+def _phase_diagram(pd, id_format: str = "") -> str:
     stable = sorted(pd.stable_entries, key=lambda e: e.composition.reduced_formula)
     lines = [f"Phase diagram of {'-'.join(sorted(map(str, pd.elements)))}: {len(stable)} stable phases"]
-    lines += [f"  {e.composition.reduced_formula} ({getattr(e, 'entry_id', None) or 'no id'}): formation energy "
+    lines += [f"  {e.composition.reduced_formula} ({_entry_id(getattr(e, 'entry_id', None), id_format)}): formation energy "
               f"{pd.get_form_energy_per_atom(e):.3f} eV/atom" for e in stable]
     return "\n".join(lines)
 
@@ -189,8 +217,8 @@ def _volumetric(v) -> str:  # Chgcar and friends: never serialize the grid for a
 
 def _wulff(w) -> str:  # WulffShape.structure is a one-atom placeholder, so no formula here
     facets = sorted(w.miller_energy_dict.items(), key=lambda kv: -w.area_fraction_dict.get(kv[0], 0))
-    lines = [f"Wulff shape: weighted surface energy {w.weighted_surface_energy:.3f} J/m2, "
-             f"anisotropy {w.anisotropy:.3f}, shape factor {w.shape_factor:.3f}",
+    lines = [(f"Wulff shape: weighted surface energy {w.weighted_surface_energy:.3f} J/m2, "
+              f"anisotropy {w.anisotropy:.3f}, shape factor {w.shape_factor:.3f}"),
              "  facet  surface energy (J/m2)  area fraction"]
     lines += [f"  {''.join(map(str, hkl)):>5}  {e:21.3f}  {w.area_fraction_dict.get(hkl, 0):13.3f}" for hkl, e in facets]
     return "\n".join(lines)
@@ -227,29 +255,32 @@ def _summaries() -> list[tuple[type, Callable[[Any], str], Callable[[Any], Any] 
 
 
 @cache
-def _rows() -> list[tuple[type, str, Callable[[Any], str]]]:
+def _rows() -> list[tuple[type, str, Callable[[Any, str], str]]]:
     """(type, what to call them, one-line row) for lists of objects."""
     from pymatgen.analysis.pourbaix_diagram import PourbaixEntry
     from pymatgen.entries.computed_entries import ComputedEntry
 
     return [
-        (PourbaixEntry, "Pourbaix entries (solids and aqueous ions; build the diagram with "
-                        "pymatgen.analysis.pourbaix_diagram.PourbaixDiagram from the json)",
-         lambda e: (f"{str(e.entry_id or '-'):>14}  {str(e.name):>22}  E {float(e.energy):8.3f} eV  "
-                    f"npH {float(e.npH):5.1f}  nPhi {float(e.nPhi):5.1f}  nH2O {float(e.nH2O):5.1f}")),
-        (ComputedEntry, "entries", lambda e: f"{e.entry_id}  {e.composition.reduced_formula}  {e.energy_per_atom:.4f} eV/atom"),
+        (PourbaixEntry, ("Pourbaix entries (solids and aqueous ions; build the diagram with "
+                         "pymatgen.analysis.pourbaix_diagram.PourbaixDiagram from the json)"),
+         lambda e, fmt: (f"{_entry_id(e.entry_id, fmt, '-'):>20}  {e.name!s:>22}  E {float(e.energy):8.3f} eV  "
+                         f"npH {float(e.npH):5.1f}  nPhi {float(e.nPhi):5.1f}  nH2O {float(e.nH2O):5.1f}")),
+        (ComputedEntry, "entries",
+         lambda e, fmt: f"{_entry_id(e.entry_id, fmt, '-')}  {e.composition.reduced_formula}  {e.energy_per_atom:.4f} eV/atom"),
     ]
 
 
-def summarize(obj: Any) -> tuple[str, bytes | None]:
-    """A few readable lines about the object, plus a PNG plot where pymatgen draws one."""
+def summarize(obj: Any, id_format: str = "") -> tuple[str, bytes | None]:
+    """A few readable lines about the object, plus a PNG plot where pymatgen draws one.
+    id_format selects entry id formatting ('legacy' or padded AlphaID)."""
     for cls, text, plot in _summaries():
         if isinstance(obj, cls):
-            return text(obj), _png(lambda: plot(obj)) if plot else None
+            out = _phase_diagram(obj, id_format) if text is _phase_diagram else text(obj)
+            return out, _png(partial(plot, obj)) if plot else None
     if isinstance(obj, list) and obj:
         for cls, what, row in _rows():
             if all(isinstance(e, cls) for e in obj):
-                lines = [f"{len(obj)} {what}"] + [f"  {row(e)}" for e in obj[:LIST_ROWS]]
+                lines = [f"{len(obj)} {what}"] + [f"  {row(e, id_format)}" for e in obj[:LIST_ROWS]]
                 if len(obj) > LIST_ROWS:
                     lines.append(f"  ... {len(obj) - LIST_ROWS} more; ask for json for all")
                 return "\n".join(lines), None
