@@ -46,3 +46,27 @@ def test_load_spec_falls_back_to_bundled_snapshot_on_error(monkeypatch):
     monkeypatch.setattr(spec.httpx, "get", boom)
     data, source = spec.load_spec("https://api.materialsproject.org/openapi.json")
     assert source == "bundled snapshot" and "/materials/summary/" in data["paths"]
+
+
+def test_load_spec_rejects_non_openapi_json_and_endpoints_skips_non_methods(monkeypatch):
+    import httpx
+
+    def fake_get(url, **kw):
+        return httpx.Response(200, json={"hello": "world"}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(spec.httpx, "get", fake_get)
+    data, source = spec.load_spec("https://api.materialsproject.org/openapi.json")
+    assert source == "bundled snapshot" and "/materials/summary/" in data["paths"]
+
+    raw = {
+        "paths": {
+            "/x/": {
+                "summary": "path level metadata",
+                "parameters": [{"name": "shared_q", "in": "query", "schema": {"type": "string"}}],
+                "get": {"summary": "get x", "parameters": []},
+            }
+        }
+    }
+    eps = spec.endpoints(raw)
+    assert list(eps) == ["/x/"]
+    assert eps["/x/"].method == "GET" and eps["/x/"].has_param("shared_q")
