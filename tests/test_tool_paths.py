@@ -101,4 +101,4 @@ async def test_get_object_bad_args_unserializable_json_and_summary_image(mcp, mo
     content = await call(mcp, "get_object", {"method": "get_phonon_dos_by_material_id", "args": {"material_id": "mp-149"}})
     assert len(content) == 2
     assert content[0].text.startswith("Phonon DOS")
-    assert content[1].type == "image" and content[1].mimeType == "image/png" and content[1].data
+    assert content[1].type == "image" and content[1].mime_type == "image/png" and content[1].data
