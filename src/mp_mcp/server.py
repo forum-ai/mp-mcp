@@ -30,20 +30,20 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from mp_mcp import objects, spec
-from mp_mcp.keys import MissingKey, api_key, hosted
+from mp_mcp.keys import MissingKey, api_key, hosted, user_agent
 
 log = logging.getLogger("mp_mcp")
 
-MAX_ROWS = int(os.environ.get("MP_MCP_MAX_ROWS", 500))
-MAX_CHARS = int(os.environ.get("MP_MCP_MAX_CHARS", 20_000))
-TIMEOUT = float(os.environ.get("MP_MCP_TIMEOUT", 55))  # under the 60 s most clients wait, so our message arrives first
-ID_FORMAT = os.environ.get("MP_MCP_ID_FORMAT", "")  # empty: ids as MP stores them (AlphaIDs); "legacy" asks for mp-149 form on every query
+MAX_ROWS = int(os.environ.get("MP_MCP_MAX_ROWS", "500"))
+MAX_CHARS = int(os.environ.get("MP_MCP_MAX_CHARS", "20_000"))
+TIMEOUT = float(os.environ.get("MP_MCP_TIMEOUT", "55"))  # under the 60 s most clients wait, so our message arrives first
+ID_FORMAT = os.environ.get("MP_MCP_ID_FORMAT", "")  # empty: ids as MP stores them (AlphaIDs); "legacy" asks for mp-149 form on queries and get_object summaries
 DOCS_MCP = os.environ.get("MP_MCP_DOCS_URL", "https://docs.materialsproject.org/~gitbook/mcp")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 # Every tool is read-only, and asks Claude Code to load it up front rather than behind its
 # tool-search step: with the definitions deferred, a model that also has a shell tends to
 # write an mp-api script instead of searching for the tool. Seven small tools cost little.
-TOOL = dict(annotations=READ_ONLY, meta={"anthropic/alwaysLoad": True})
+TOOL = {"annotations": READ_ONLY, "meta": {"anthropic/alwaysLoad": True}}
 
 # The query tool's own arguments, and the query-string names an endpoint may declare for them.
 # An argument is sent only under a name the endpoint's spec lists; the first match wins.
@@ -59,10 +59,10 @@ materials and molecules. Use these tools for any question about a material's sta
 gap, band structure, elastic, dielectric, magnetic, phonon, electrode or surface properties, \
 synthesis or similar materials, and use them instead of writing mp-api or REST code: what \
 would be a script with an environment, a key file and an install step is one query call here. \
-Work in this order: list_endpoints, describe_endpoint for \
+Work in this order: list_endpoints (search finds which endpoints have a field), describe_endpoint for \
 the one you need, then query with a few fields and a small limit, always including formula_pretty beside \
 material_id so results carry a readable name. /materials/summary/ holds \
-most properties of a material in one document (energy_above_hull, band_gap, is_stable, k_vrh, \
+most properties of a material in one document (energy_above_hull, band_gap, is_stable, bulk_modulus, \
 ordering, ...); /materials/thermo/ returns one document per functional (thermo_types). For a \
 count, query with limit=1 and read the total; for more rows than the limit, pass _skip in params. \
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
@@ -140,12 +140,38 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         """The query-string name this endpoint declares for one of query's arguments, or None."""
         return next((n for n in CONTROL[arg] if ep.has_param(n)), None)
 
+    def _norm(text: str) -> str:
+        return text.replace("_", " ").strip().lower()
+
+    def matching(ep: spec.Endpoint, search: str) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """The filters and returned fields of ep whose name or description contains search
+        (case-insensitive, treating underscores and spaces alike). All of them when search is empty."""
+        s = _norm(search)
+
+        def keep(name: str, info: dict[str, Any]) -> bool:
+            return not s or s in _norm(name) or s in _norm(info.get("description", ""))
+
+        params = [p for p in ep.params if not p["name"].startswith("_") and keep(p["name"], p)]
+        return params, {n: f for n, f in ep.fields.items() if keep(n, f)}
+
     @mcp.tool(**TOOL)
-    def list_endpoints():
+    def list_endpoints(
+        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'thermal_conductivity'")] = "",
+    ):
         """List every Materials Project REST endpoint with a one-line summary.
-        Each path can be passed to describe_endpoint and query."""
-        lines = [f"{ep.method} {ep.path}  {ep.summary}" for ep in eps.values()]
-        return f"{len(lines)} endpoints (MP API, {source}):\n" + "\n".join(lines)
+        With search, list only the endpoints that have a filter or returned field whose name or
+        description contains it, and name those matches. Each path can be passed to describe_endpoint and query."""
+        if not _norm(search):
+            lines = [f"{ep.method} {ep.path}  {ep.summary}" for ep in eps.values()]
+            return f"{len(lines)} endpoints (MP API, {source}):\n" + "\n".join(lines)
+        lines = []
+        for ep in eps.values():
+            params, fields = matching(ep, search)
+            if names := sorted({p["name"] for p in params} | set(fields)):
+                lines.append(f"{ep.method} {ep.path}  {ep.summary}\n  matches: {', '.join(names)}")
+        if not lines:
+            return f"No endpoint has a filter or returned field matching {search!r}. Try a shorter word."
+        return f"Endpoints with a filter or returned field matching {search!r} ({len(lines)}, MP API, {source}):\n" + "\n".join(lines)
 
     @mcp.tool(**TOOL)
     def describe_endpoint(
@@ -156,13 +182,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         return, each with type and description, all read from the MP API's own spec. Parameters
         starting with _ control paging and projection; query sets _fields and _limit for you."""
         ep = endpoint(path)
-        s = search.lower()
-
-        def keep(name: str, info: dict[str, Any]) -> bool:
-            return not s or s in name.lower() or s in info.get("description", "").lower()
-
-        params = [p for p in ep.params if not p["name"].startswith("_") and keep(p["name"], p)]
-        fields = {n: f for n, f in ep.fields.items() if keep(n, f)}
+        params, fields = matching(ep, search)
         out = [f"{ep.method} {ep.path}  {ep.summary}", "", f"Filters ({len(params)}):"]
         out += [f"  {p['name']} ({p['type']}): {p['description']}" for p in params]
         if ep.body:
@@ -202,7 +222,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             q[name] = sort
         if ID_FORMAT and (name := control(ep, "id_format")):
             q.setdefault(name, ID_FORMAT)
-        headers = {"x-api-key": key(), "user-agent": "mp-mcp"}
+        headers = {"x-api-key": key(), "user-agent": user_agent()}
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             try:
                 r = await client.request(ep.method, f"{spec.API_ROOT}{ep.path}", params=q, headers=headers,
@@ -247,8 +267,8 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
                 obj = await anyio.to_thread.run_sync(objects.call, k, method, args or {}, abandon_on_cancel=True)
             except TypeError as exc:
                 raise ToolError(f"Bad arguments for {method}: {exc}") from None
-            except Exception as exc:
-                raise ToolError(f"{method} failed: {exc}") from None
+            except Exception as exc:  # noqa: BLE001
+                raise ToolError(f"{method} failed: {type(exc).__name__}" + (f": {exc}" if str(exc) else "")) from None
         if scope.cancelled_caught:
             raise ToolError(f"{method} took longer than {TIMEOUT:.0f} s. Narrow the request (a smaller chemical system, "
                             "one material) or fetch it with mp-api directly.")
@@ -258,7 +278,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             except TypeError as exc:
                 raise ToolError(str(exc)) from None
         if format == "summary":
-            text, png = await anyio.to_thread.run_sync(objects.summarize, obj)
+            text, png = await anyio.to_thread.run_sync(objects.summarize, obj, ID_FORMAT)
             return [_t(text), Image(data=png, format="png")] if png else [_t(text)]
         try:
             data = await anyio.to_thread.run_sync(objects.to_json, obj)
@@ -308,7 +328,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             try:
                 async with Client(DOCS_MCP, timeout=TIMEOUT) as c:
                     r = await c.call_tool(tool, args)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 raise ToolError(f"MP docs server unavailable ({exc}). Try https://docs.materialsproject.org/llms.txt") from None
             return "\n".join(getattr(b, "text", "") for b in r.content)
 
@@ -334,7 +354,7 @@ def main() -> None:
     ap.add_argument("--transport", choices=["stdio", "http"], default=os.environ.get("MP_MCP_TRANSPORT", "stdio"))
     ap.add_argument("--host", default=os.environ.get("HOST"),
                     help="HTTP listen address. Default: 0.0.0.0 when MP_MCP_HOSTED=1, else 127.0.0.1 (the server's own key must not be reachable from other machines)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO)
     server = build_server()
@@ -343,7 +363,9 @@ def main() -> None:
         if not hosted():
             log.warning("Serving over HTTP without MP_MCP_HOSTED=1: callers without a key use this server's key. "
                         "Listening on %s only.", host)
-        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True)
+        # Outlast the AWS load balancer's 60 s idle timeout (uvicorn default: 5 s).
+        server.run(transport="http", host=host, port=a.port, path="/mcp", stateless_http=True,
+                   uvicorn_config={"timeout_keep_alive": 75})
     else:
         server.run()
 

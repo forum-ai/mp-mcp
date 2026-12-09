@@ -8,7 +8,7 @@ Nothing about the API is written down in this repository. At startup the server 
 
 | Tool | What it does |
 |---|---|
-| `list_endpoints` | Every MP REST endpoint, one line each |
+| `list_endpoints(search)` | Every MP REST endpoint, one line each. With `search`, only the endpoints that have a matching filter or returned field, with the matches named |
 | `describe_endpoint(path, search)` | One endpoint's filters and returned fields, with the descriptions MP publishes, and whether it supports sorting |
 | `query(path, fields, params, limit, sort, body)` | Runs one endpoint; returns the total number of matches and the rows as JSON. `limit=1` gives just the count; `_skip` in `params` pages further |
 | `list_objects(search)` | The `mp-api` methods that return whole objects (36 today) |
@@ -24,14 +24,14 @@ query("/materials/summary/", fields=["material_id", "formula_pretty", "band_gap"
 
 and for a structure file, `get_object("get_structure_by_material_id", {"material_id": "mp-149", "conventional_unit_cell": true}, format="cif")`.
 
-Guards: at most 500 rows and 20,000 characters per query (cut to fit, with a note), a 55-second timeout on every MP call (under the 60 seconds most clients wait for a tool, so the server's own message arrives first), objects of at most 50 MB, and read-only access. The whole tool listing is about 4,600 characters, so connecting the server costs a conversation about 1,150 tokens. Every tool is marked to load up front (`anthropic/alwaysLoad`), so a client that defers MCP tools behind a search step, as Claude Code does by default, still has them in view from the first turn; the instructions tell the model to use them rather than write `mp-api` code.
+Guards: at most 500 rows and 20,000 characters per query (cut to fit, with a note), a 55-second timeout on every MP call (under the 60 seconds most clients wait for a tool, so the server's own message arrives first), objects of at most 50 MB, and read-only access. The whole tool listing is about 4,900 characters, so connecting the server costs a conversation about 1,200 tokens. Every tool is marked to load up front (`anthropic/alwaysLoad`), so a client that defers MCP tools behind a search step, as Claude Code does by default, still has them in view from the first turn; the instructions tell the model to use them rather than write `mp-api` code.
 
 ## Design
 
 Each choice below follows from what an AI assistant needs in order to answer a materials question correctly, and from what goes wrong when it does not have it.
 
 - **The API describes itself; this repository writes none of it down.** Endpoints, filters, field names and their descriptions are read from MP's OpenAPI spec at startup, and object methods from the installed `mp-api`. MP adds endpoints and fields with every release; a hand-written tool list goes stale and silently hides data, while a tool generated from the live spec cannot drift from it.
-- **Five general tools, not one per endpoint.** A client pays for the tool listing in context on every conversation. Thirty-seven endpoints with 846 parameters as separate tools would cost tens of thousands of tokens and still leave filters out; the seven tools together cost about 1,150 tokens and reach all of it, and the model reads the details of only the endpoint it needs, when it needs them.
+- **Five general tools, not one per endpoint.** A client pays for the tool listing in context on every conversation. Thirty-seven endpoints with 846 parameters as separate tools would cost tens of thousands of tokens and still leave filters out; the seven tools together cost about 1,200 tokens and reach all of it, and the model reads the details of only the endpoint it needs, when it needs them.
 - **Everything needed to form a correct call is returned as text the model can read.** Filter names with MP's own descriptions, field names, whether the endpoint sorts, whether its fields are documented. REST APIs ignore parameters they do not know, so a guessed filter name produces a plausible but wrong answer with no error; a model that can see the real names does not have to guess.
 - **The model chooses fields and limits; the server bounds them.** Rows, characters, time and object size all have ceilings, and when a result is cut the response says so and how to narrow it. An unbounded result floods the conversation and ends it; a bounded one with a note lets the model ask again more precisely.
 - **Objects come in two registers.** Band structures, densities of states, phonons, phase diagrams and Wulff shapes are not tables. The summary answers the question in the chat (gap, transition, imaginary modes, stable phases) with the plot a person would draw; the JSON is the complete pymatgen object for an agent that continues in Python; a structure can also come as CIF or POSCAR, since that is how people hand structures to other programs.
@@ -73,21 +73,41 @@ claude mcp add --transport http --scope user materials-project https://mp.forum-
 | `MP_MCP_HOSTED` | unset (`1` in the container) | Accept keys only from the caller's `X-API-KEY` or `Authorization: Bearer` header; listen on all interfaces |
 | `MP_MCP_PUBLIC_URL` | the request's own URL | Base URL for download links of large objects; set it to the service's https URL when hosted |
 | `MP_MCP_TRANSPORT` | `stdio` (`http` in the container) | `stdio` or `http` |
-| `PORT`, `HOST` | `8000`, `127.0.0.1` (`0.0.0.0` when hosted) | HTTP listen address; the MCP endpoint is `/mcp`, the health check `/health` |
+| `PORT`, `HOST` | `8000` (`8081` in the container), `127.0.0.1` (`0.0.0.0` when hosted) | HTTP listen address; the MCP endpoint is `/mcp`, the health check `/health` |
 | `MP_API_ENDPOINT` | `https://api.materialsproject.org` | MP API to call |
 | `MP_MCP_SPEC_URL` | `MP_API_ENDPOINT/openapi.json` | Spec to read at startup; `bundled` uses the snapshot in the package |
 | `MP_MCP_MAX_ROWS`, `MP_MCP_MAX_CHARS`, `MP_MCP_TIMEOUT` | `500`, `20000`, `55` | Query guards; the timeout also applies to `get_object` |
 | `MP_MCP_INLINE_BYTES`, `MP_MCP_LINK_TTL` | `50000`, `3600` | Largest JSON object returned inline; lifetime of a download link in seconds |
 | `MP_MCP_MAX_OBJECT_BYTES`, `MP_MCP_STORE_BYTES` | `50000000`, `256000000` | Largest object served at all; memory the hosted server gives to download links (oldest go first) |
 | `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a local server writes large objects |
-| `MP_MCP_ID_FORMAT` | unset | Identifier form requested on every query, on the 25 endpoints that offer `id_format`. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. A caller's own `id_format` in `params` always wins |
+| `MP_MCP_ID_FORMAT` | unset | Identifier form for `query` (on the 25 endpoints that offer `id_format`) and entry ids in `get_object` summaries. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. On `query`, a caller's own `id_format` in `params` always wins |
 | `MP_MCP_DOCS_URL` | `https://docs.materialsproject.org/~gitbook/mcp` | MP's docs MCP server; empty to turn the docs tools off |
 
 If the live spec cannot be fetched at startup, the server uses the snapshot in `src/mp_mcp/openapi_snapshot.json` and says so in `/health`. Startup needs no network at all.
 
 ## Deploy on AWS
 
-The server runs as one container on Amazon ECS Express Mode, which creates the load balancer, HTTPS certificate, scaling and logs itself. The whole job is: build the image and upload it, create the service, give it the name `mp.forum-ai.org`, and check it. Run every command below from a terminal in a clone of this repository, one at a time, in order.
+### The live server
+
+`mp.forum-ai.org` runs on the FORUM-AI AWS stack `scidac-forum-ai` in `us-east-2`: the ECS service `mcp-server-connector-service` on the cluster `scidac-forum-ai-cluster`, with its images in the ECR repository `scidac-forum-ai-mcp-connector`. The stack itself is maintained outside this repository.
+
+**Every merge to `main` deploys itself.** `.github/workflows/deploy.yml` runs the tests on Python 3.14, the image's Python. Only if they pass does it build the image, push it as `:latest` and as `:<commit hash>`, and restart the service on the new `:latest`. It signs in to AWS through GitHub's OIDC with the role in the repository variable `AWS_ROLE_ARN` (the stack output `GitHubActionsMCPConnectorDeployRoleArn`), so no AWS keys are stored in GitHub. Each run shows under Actions → Deploy MCP Connector.
+
+**To redeploy without a merge:** Actions → Deploy MCP Connector → Run workflow, on `main`.
+
+**To roll back** to the image of an earlier commit, point `:latest` at it and restart the service. `COMMIT_SHA` is the commit's full 40-character hash, from the repository's commit list:
+
+```
+MANIFEST=$(aws ecr batch-get-image --region us-east-2 --repository-name scidac-forum-ai-mcp-connector --image-ids imageTag=COMMIT_SHA --query 'images[0].imageManifest' --output text)
+aws ecr put-image --region us-east-2 --repository-name scidac-forum-ai-mcp-connector --image-tag latest --image-manifest "$MANIFEST"
+aws ecs update-service --region us-east-2 --cluster scidac-forum-ai-cluster --service mcp-server-connector-service --force-new-deployment
+```
+
+Only images built after the deploy started tagging commits can be rolled back to this way. The next merge to `main` deploys `main` again.
+
+### A new service on ECS Express Mode
+
+The steps below set up the server from scratch as one container on Amazon ECS Express Mode, which creates the load balancer, HTTPS certificate, scaling and logs itself. They create a new service and do not change the live one; skip step 6 unless the new service is to take over `mp.forum-ai.org`. The whole job is: build the image and upload it, create the service, give it a name, and check it. Run every command below from a terminal in a clone of this repository, one at a time, in order.
 
 **You need:** the [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) logged in to the FORUM-AI account (`aws configure`); [Docker Desktop](https://docs.docker.com/desktop/), running; and a login to the DNS provider for `forum-ai.org`.
 
@@ -181,9 +201,7 @@ At the DNS provider, add a CNAME with exactly that Name and Value. Within a few 
 
 **Step 7. Check it at the name.** `curl https://mp.forum-ai.org/health` prints the same line as step 5, and `https://mp.forum-ai.org` in a browser shows the server's own page. The `.on.aws` address keeps working too.
 
-**Step 8. Make every merge to `main` deploy itself (optional).** In the GitHub repository, Settings → Secrets and variables → Actions: secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (an IAM user allowed to push to the ECR repository and update the service); variables `AWS_DEPLOY` = `true`, `AWS_REGION` = `us-east-2`, `ECR_REPOSITORY` = `mp-mcp`, `ECS_SERVICE_ARN` = `SERVICE_ARN`, `PUBLIC_URL` = `https://mp.forum-ai.org`. The workflow in `.github/workflows/deploy.yml` then builds, pushes and updates the service after the tests pass.
-
-**Step 9. To update by hand instead**, repeat step 2 with a new tag (`:v2`), then:
+**Step 8. To update that service by hand**, repeat step 2 with a new tag (`:v2`), then:
 
 ```
 aws ecs update-express-gateway-service --region us-east-2 --service-arn SERVICE_ARN \
@@ -196,7 +214,7 @@ aws ecs update-express-gateway-service --region us-east-2 --service-arn SERVICE_
 
 ## Releasing a new plugin version
 
-The server and the plugins release separately. A merge to `main` redeploys the server (step 8 above), and every installed plugin reaches the new server at once, because a plugin only points at `https://mp.forum-ai.org/mcp`. New tools, fixes and changes to the server's instructions therefore need no plugin release. Release the plugin when something a client installs changes: the skill in `skills/`, a manifest, the key prompt or the URL.
+The server and the plugins release separately. A merge to `main` redeploys the server (see "The live server" above), and every installed plugin reaches the new server at once, because a plugin only points at `https://mp.forum-ai.org/mcp`. New tools, fixes and changes to the server's instructions therefore need no plugin release. Release the plugin when something a client installs changes: the skill in `skills/`, a manifest, the key prompt or the URL.
 
 These files are what clients install:
 
@@ -239,7 +257,7 @@ Installed copies update this way:
 
 - **Claude Code:** users stay on their copy until the version string changes, which is why step 1 is what releases it. They get the new one with `claude plugin marketplace update forum-ai-mp-mcp`, or on their own if they turned on auto-update for the marketplace (`/plugin` → Marketplaces → Enable auto-update).
 - **Gemini CLI:** it offers the update when `main` moves; `gemini extensions update mp-mcp` takes it at once.
-- **Codex:** `codex plugin marketplace upgrade forum-ai-mp-mcp`.
+- **Codex:** running the README's Codex block again downloads `main` and installs it.
 - **Antigravity:** its documentation does not say how plugins installed from GitHub update; uninstalling and installing again works.
 
 ## Development

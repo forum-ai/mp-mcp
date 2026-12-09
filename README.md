@@ -1,5 +1,16 @@
 # Materials Project for your AI assistant
 
+[![Tests](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/ci.yml?branch=main&label=tests)](https://github.com/forum-ai/mp-mcp/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/codecov/c/github/forum-ai/mp-mcp/main?label=coverage)](https://app.codecov.io/gh/forum-ai/mp-mcp)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Deploy](https://img.shields.io/github/actions/workflow/status/forum-ai/mp-mcp/deploy.yml?branch=main&label=deploy)](https://github.com/forum-ai/mp-mcp/actions/workflows/deploy.yml)
+[![Server](https://img.shields.io/website?url=https%3A%2F%2Fmp.forum-ai.org%2Fhealth&label=server&up_message=up&down_message=down)](https://mp.forum-ai.org/health)
+[![Release](https://img.shields.io/github/v/release/forum-ai/mp-mcp?label=release)](https://github.com/forum-ai/mp-mcp/releases/latest)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fforum-ai%2Fmp-mcp%2Fmain%2Fpyproject.toml)](https://github.com/forum-ai/mp-mcp/blob/main/pyproject.toml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause--LBNL-blue)](https://github.com/forum-ai/mp-mcp/blob/main/LICENSE)
+[![MCP clients](https://img.shields.io/badge/MCP%20clients-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Gemini%20CLI%20%C2%B7%20VS%20Code%20%C2%B7%20Cursor-blue)](#connect-it)
+[![Materials Project API](https://img.shields.io/badge/Materials%20Project-API-008080)](https://docs.materialsproject.org/downloading-data/using-the-api)
+
 Connect an AI app to the [Materials Project](https://materialsproject.org) and ask about its data in plain language. The app can look up properties of known materials, find materials that meet your criteria, and fetch band structures, phonons, phase diagrams and crystal structure files. Each answer names the Materials Project ID of every material it used, so you can check it on the website.
 
 **Which apps work.** Claude Code works today; it is Anthropic’s assistant that runs in a terminal window. Codex and Antigravity have steps below, and Gemini CLI, VS Code and Cursor have steps in [Installation on other platforms](OTHER_PLATFORMS.md). If one fails, please [open an issue](https://github.com/forum-ai/mp-mcp/issues). The chat in the Claude desktop app, claude.ai in a browser and ChatGPT can't be connected yet.
@@ -57,29 +68,17 @@ Find your app below and follow its steps in order. Each section also shows how t
 
 **Add it**
 
-1. **In a terminal** (macOS: Terminal.app), run:
+1. Copy this block and replace `YOUR_MP_KEY` with your API key (keep the quote marks around it). Paste it in a terminal (macOS or Linux) and press Enter.
 
    ```bash
-   codex plugin marketplace add forum-ai/mp-mcp
-   ```
-
-   If this fails with a message about `git` or developer tools, run
-   `xcode-select --install`, finish that install, and try again.
-
-2. **In a terminal**, run `codex` to open Codex. **Inside Codex**, type
-   `/plugins`, open the **forum-ai-mp-mcp** tab, select **mp-mcp**, press
-   Enter, and choose **Install plugin**. This installs the Materials Project
-   skill. Codex does not ask for your API key here. The next step adds it.
-   
-3. Press Ctrl+C twice to leave Codex. **Back in the terminal**,
-paste this
-   whole block as one command, replacing `YOUR_MP_KEY` with your API key
-   before pressing Enter (keep the quote marks around it). If you have
-   installed before, first open `~/.codex/config.toml` in a text editor and
-   delete any existing `[mcp_servers.materials-project]` block, so it is not
-   appended twice.
-
-   ```bash
+   curl -fsSL --create-dirs -o ~/.codex/mp-mcp.tar.gz https://github.com/forum-ai/mp-mcp/archive/refs/heads/main.tar.gz &&
+   rm -rf ~/.codex/mp-mcp.new && mkdir -p ~/.codex/mp-mcp.new &&
+   tar -xzf ~/.codex/mp-mcp.tar.gz -C ~/.codex/mp-mcp.new --strip-components 1 &&
+   rm -rf ~/.codex/mp-mcp && mv ~/.codex/mp-mcp.new ~/.codex/mp-mcp &&
+   rm -f ~/.codex/mp-mcp.tar.gz &&
+   { codex plugin marketplace remove forum-ai-mp-mcp >/dev/null 2>&1; codex plugin marketplace add ~/.codex/mp-mcp; } &&
+   codex plugin add mp-mcp@forum-ai-mp-mcp &&
+   { codex mcp remove materials-project >/dev/null 2>&1 || true; } &&
    cat >> ~/.codex/config.toml << 'EOF'
 
    [mcp_servers.materials-project]
@@ -88,21 +87,20 @@ paste this
    EOF
    ```
 
-4. **In a terminal**, run `codex` again. **Inside Codex**, type `/mcp` and
-   confirm **materials-project** is listed as connected.
+   This installs the Materials Project skill and connects Codex to the server with your key. It does not need git or the Xcode developer tools. Running it again with your key is safe, and it is also how you update. If the terminal says the `codex` command is not found, [install Codex](https://developers.openai.com/codex/cli) and run the block again.
+
+2. **In a terminal**, run `codex`. **Inside Codex**, type `/mcp` and confirm **materials-project** is listed as connected.
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
    codex plugin remove mp-mcp@forum-ai-mp-mcp
    codex plugin marketplace remove forum-ai-mp-mcp
+   codex mcp remove materials-project
+   rm -rf ~/.codex/mp-mcp
    ```
-
-2. **In a text editor**, open `~/.codex/config.toml` and delete the
-   `[mcp_servers.materials-project]` block (three lines). Start `codex`
-   again; `/mcp` should no longer list materials-project.
 
 ### Antigravity
 
@@ -110,33 +108,27 @@ Antigravity CLI is Google's successor to Gemini CLI; Google moved its free and G
 
 **Add it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), paste this block and press Enter:
 
    ```bash
-   agy plugin install https://github.com/forum-ai/mp-mcp
-   ```
-   The plugin arrives switched off.
-
-   If the terminal says `agy: command not found`, install the Antigravity CLI first — it is a separate install from the Antigravity app:
-
-   ```bash
-   # Linux and macOS
-   curl -fsSL https://antigravity.google/cli/install.sh | bash
-   # macOS with Homebrew
-   brew install --cask antigravity-cli
-   # Windows (PowerShell)
-   irm https://antigravity.google/cli/install.ps1 | iex
+   curl -fsSL --create-dirs -o ~/.gemini/config/mp-mcp.tar.gz https://github.com/forum-ai/mp-mcp/archive/refs/heads/main.tar.gz &&
+   rm -rf ~/.gemini/config/mp-mcp.new && mkdir -p ~/.gemini/config/mp-mcp.new ~/.gemini/config/plugins &&
+   tar -xzf ~/.gemini/config/mp-mcp.tar.gz -C ~/.gemini/config/mp-mcp.new --strip-components 1 &&
+   rm -rf ~/.gemini/config/plugins/mp-mcp && mv ~/.gemini/config/mp-mcp.new ~/.gemini/config/plugins/mp-mcp &&
+   rm -f ~/.gemini/config/mp-mcp.tar.gz
    ```
 
-2. **In Antigravity**, type `/plugin` and turn on **Materials Project**. (In the Antigravity app, the same switch is under Customizations → Installed.)
+   This installs the plugin for both the Antigravity CLI and the Antigravity app. It does not need git or the Xcode developer tools. Run this block again any time to update. The plugin arrives switched off.
+
+2. Turn on **Materials Project**. **In the Antigravity app**, open **Customizations → Installed** and switch it on. **For the Antigravity CLI**, run `agy` in a terminal, type `/plugin`, and switch it on (if `agy` is not installed, see the [Antigravity getting started guide](https://antigravity.google/docs/getting-started)).
 3. **In Antigravity**, paste your API key when asked.
 
 **Remove it**
 
-1. **In a terminal**, run:
+1. **In a terminal** (macOS or Linux), run:
 
    ```bash
-   agy plugin uninstall mp-mcp
+   { agy plugin uninstall mp-mcp >/dev/null 2>&1 || true; } && rm -rf ~/.gemini/config/plugins/mp-mcp
    ```
 
 ### Other platforms
@@ -158,7 +150,7 @@ Each question goes, with your key, to the FORUM-AI team's server at `mp.forum-ai
 
 ## If something goes wrong
 
-- **The app says it "needs your Materials Project API key".** The key is missing or mistyped. In Claude Code, type `/plugin`, open **Installed**, choose **Materials Project**, and enter the key again under its options.
+- **The app says it "needs your Materials Project API key".** The key is missing or mistyped. In Claude Code, type `/plugin`, open **Installed**, choose **Materials Project**, and enter the key again under its options. For Codex, run the block in [Codex step 1](#codex) again in a terminal, with the right key.
 - **The app doesn't seem to know about the Materials Project.** Quit the app and open it again. In Claude Code, type `/mcp`: `plugin:mp-mcp:materials-project` should be in the list, marked connected.
 - **An answer names no Materials Project IDs.** Ask the app to "use the Materials Project tools" and ask again.
 - **A step above doesn't work in your app:** [open an issue](https://github.com/forum-ai/mp-mcp/issues) and say which app and which step.
