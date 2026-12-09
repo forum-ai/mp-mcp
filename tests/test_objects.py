@@ -20,6 +20,38 @@ def test_phase_diagram_summary():
     assert "Cl-Na" in text and "NaCl" in text and "eV/atom" in text and png and png.startswith(b"\x89PNG")
 
 
+def test_entry_ids_in_summaries():
+    from emmet.core.mpid import MPID
+    from emmet.core.types.pymatgen_types.computed_entries_adapter import EntryID
+    from emmet.core.vasp.calc_types.enums import RunType
+    from pymatgen.analysis.phase_diagram import PDEntry, PhaseDiagram
+    from pymatgen.analysis.pourbaix_diagram import IonEntry, PourbaixEntry
+    from pymatgen.core import Composition
+    from pymatgen.core.ion import Ion
+    from pymatgen.entries.computed_entries import ComputedEntry
+
+    fe = ComputedEntry("Fe", -8.0, entry_id=EntryID.model_validate("mp-13-r2SCAN"))
+    ulid = EntryID(identifier=MPID("01ARZ3NDEKTSV4RRFFQ69G5FAV-0"), suffix=RunType.r2SCAN)
+    pd = PhaseDiagram([fe, PDEntry(Composition("O2"), 0.0)])
+    text, _ = objects.summarize(pd)
+    assert "Fe (mp-aaaaaaan, r2SCAN): formation energy 0.000 eV/atom" in text and "O2 (no id):" in text
+    assert "Fe (mp-13, r2SCAN): formation energy 0.000 eV/atom" in objects.summarize(pd, id_format="legacy")[0]
+    list_text = objects.summarize([fe, ComputedEntry("O2", 0.0, entry_id=None), ComputedEntry("Li", -2.0, entry_id=ulid)])[0]
+    assert "mp-aaaaaaan, r2SCAN  Fe  -8.0000 eV/atom" in list_text
+    assert "-  O2  0.0000 eV/atom" in list_text and "01ARZ3NDEKTSV4RRFFQ69G5FAV-0, r2SCAN  Li" in list_text
+    assert "mp-13, r2SCAN  Fe  -8.0000 eV/atom" in objects.summarize([fe], id_format="legacy")[0]
+    pbx = [
+        PourbaixEntry(fe),
+        PourbaixEntry(IonEntry(Ion.from_formula("Fe[2+]"), -1.0), entry_id="ion-0"),
+        PourbaixEntry(ComputedEntry("O2", 0.0, entry_id=None)),
+    ]
+    pbx_text = objects.summarize(pbx)[0]
+    assert "mp-aaaaaaan, r2SCAN" in pbx_text and "ion-0" in pbx_text and "mp-13-r2SCAN" not in pbx_text
+    assert f"\n  {'-':>20}  " in pbx_text
+    pbx_legacy = objects.summarize(pbx, id_format="legacy")[0]
+    assert "mp-13, r2SCAN" in pbx_legacy and "ion-0" in pbx_legacy
+
+
 def test_dos_summary():
     from pymatgen.electronic_structure.core import Spin
     from pymatgen.electronic_structure.dos import Dos
