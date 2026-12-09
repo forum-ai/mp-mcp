@@ -30,9 +30,13 @@ The rest of that file refines the mode, e.g. which kinds of PR may merge.
 ## Repository profile
 
 - Repository: forum-ai/mp-mcp: Materials Project MCP server generated from the MP API's own OpenAPI spec and mp-api
+- Deploys: every merge to main redeploys the live server at mp.forum-ai.org.
 - Activity: not assessed yet. Escalations may wait a while, so make
   summaries self-contained.
-- Related repositories: none listed yet.
+- Related repositories: [mp-api](https://github.com/materialsproject/api)
+  provides the client and the object methods, and
+  [emmet](https://github.com/materialsproject/emmet) defines the documents
+  the MP API returns. The tools are built from the MP API's OpenAPI spec.
 - AI policy: none listed yet.
 
 ## Maintainers
@@ -41,27 +45,34 @@ Maintainers are exactly the people listed here, plus the repository owner.
 Do not infer maintainer status from GitHub author association: COLLABORATOR
 includes read-only users, and MEMBER includes anyone in the organization.
 
-- Default escalation: @ZKC19940412
+- Default escalation: @hrushikesh-s
 - Additional escalation: none listed yet. Tag the default maintainer for
   anything serious, large, or touching many parts of the code.
 - Area owners. For changes in their area, tag them instead of the default.
   Prefer this list over CODEOWNERS, which may be stale.
   - None listed yet; tag the default maintainer.
 - Other maintainers. Their commands count, but don't tag them by default:
-  none listed yet
+  @computron, @ZKC19940412
 
 ## Domain risk areas
 
 Any change to these is escalated (rule 1) in every mode, however small.
 
-- None listed yet. Until some are, treat any change to formulas, constants,
-  units, default parameters, or data files as a domain risk area.
+- `src/mp_mcp/keys.py`: decides whose MP API key a request uses. On the
+  hosted server the key must come only from the caller's header.
+- The limits on rows, characters, time, and object size (`server.py`,
+  `objects.py`), and `INSTRUCTIONS` in `server.py`, which every client's
+  model reads.
+- `src/mp_mcp/openapi_snapshot.json`: the bundled copy of MP's spec.
+- Elsewhere, treat any change to formulas, constants, units, default
+  parameters, or data files as a domain risk area.
 
 ## Contribution requirements
 
 Besides tests for every behavior change, contributions to this repo must:
 
-- Nothing else listed yet.
+- Fix bugs in mp-api or emmet upstream, not with a workaround here. If a PR
+  works around one, escalate and ask for the upstream issue or PR.
 
 ## When a maintainer tags you
 
