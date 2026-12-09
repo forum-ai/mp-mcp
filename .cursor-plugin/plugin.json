@@ -8,6 +8,7 @@
   "repository": "https://github.com/forum-ai/mp-mcp",
   "license": "BSD-3-Clause-LBNL",
   "keywords": ["materials", "materials-project", "dft", "chemistry"],
+  "logo": "assets/logo.png",
   "variables": {
     "type": "object",
     "properties": {
