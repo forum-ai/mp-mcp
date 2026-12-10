@@ -64,7 +64,7 @@ Paste each one exactly as written.
 - **Q4** filters by a property range. A connector whose search takes only a formula, a chemical system or keywords cannot ask the question at all. Here it is one `query` with `band_gap_min`, `band_gap_max`, `is_stable` and `elements`.
 - **Q5** tests the structure itself. A bare model tends to give experimental lattice parameters (a ≈ 2.82 Å, c ≈ 14.05 Å), not MP's computed ones. An MCP answer may give the stored 4-atom rhombohedral cell rather than the 12-atom hexagonal one; the key says which cell is stored. Here `get_object(..., args={'conventional_unit_cell': true}, format='cif')` gives the CIF directly.
 - **Q6** needs four numbers from one document (`band_gap`, `is_gap_direct`, `vbm`, `cbm`) and the right sign convention.
-- **Q7** needs server-side sorting (`sort='-k_vrh'` on `/materials/summary/`) or a large pull sorted by the model; a search/fetch connector cannot ask it.
+- **Q7** needs server-side sorting (`sort='-bulk_modulus.vrh'` on `/materials/summary/`) or a large pull sorted by the model; a search/fetch connector cannot ask it.
 - **Q8** needs a phonon object, not a document: `get_object('get_phonon_bandstructure_by_material_id')`.
 - **Q9** and **Q10** test endpoints beyond summary (dielectric, magnetism) and whether the model finds them with `list_endpoints`.
 - **Q11** tests the electrode endpoint, whose documents are keyed by battery id rather than mp-id.
