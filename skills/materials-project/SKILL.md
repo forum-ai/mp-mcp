@@ -18,7 +18,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 
 | Question | Call |
 |---|---|
-| A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-149"})` |
+| A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-2741"})` |
 | Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "HfO2"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
 | Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "K-Nb-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
 | A screen by property ranges | `params={"elements": "Sr,S", "nelements": 3, "is_stable": True, "band_gap_min": 1, "band_gap_max": 2}`; ranges are `<field>_min` / `<field>_max` |
@@ -29,12 +29,12 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 | Elastic, dielectric, magnetic, electrode, surface, provenance, XAS, synthesis data | the endpoint of that name (`/materials/elasticity/`, `/materials/dielectric/`, `/materials/magnetism/`, `/materials/insertion_electrodes/`, `/materials/surface_properties/`, `/materials/provenance/`, `/materials/xas/`, `/materials/synthesis/`); `describe_endpoint` lists its fields. Summary also carries `bulk_modulus` and `shear_modulus` (objects with `voigt`, `reuss` and `vrh`, filtered as `k_vrh_min` and so on), `ordering`, `total_magnetization`, `e_total`, `n` |
 | A structure as a file | `get_object("get_structure_by_material_id", {"material_id": "mp-2741", "conventional_unit_cell": True}, format="cif")` or `"poscar"`; `format="summary"` gives formula, space group and lattice parameters |
 | Which MP entry matches a given structure | `query("/materials/core/find_structure/", body=<pymatgen Structure as_dict>)` |
-| Band structure or DOS, with a plot | `get_object("get_bandstructure_by_material_id", {"material_id": "mp-149"})` / `get_dos_by_material_id`; the summary gives gap, direct or indirect, and the transition k-points |
+| Band structure or DOS, with a plot | `get_object("get_bandstructure_by_material_id", {"material_id": "mp-2741"})` / `get_dos_by_material_id`; the summary gives gap, direct or indirect, and the transition k-points |
 | Phonons, dynamical stability | `get_object("get_phonon_bandstructure_by_material_id", {...})` reports imaginary modes and the frequency range; `get_phonon_dos_by_material_id` gives Cv, S and F at several temperatures |
 | A phase diagram | `get_object("materials.thermo.get_phase_diagram_from_chemsys", {"chemsys": "K-Nb-O"})`: stable phases with formation energies, and the plot |
 | Entries for your own thermodynamics | `get_object("get_entries_in_chemsys", {"elements": "K-Nb-O"}, format="json")` |
 | Pourbaix (aqueous stability) | `get_object("get_pourbaix_entries", {"chemsys": "Cr"})`, then build the diagram from the JSON |
-| Equilibrium crystal shape, surface energies | `get_object("get_wulff_shape", {"material_id": "mp-149"})` |
+| Equilibrium crystal shape, surface energies | `get_object("get_wulff_shape", {"material_id": "mp-126"})` |
 | More rows than one call returns | pass `"_skip": N` in `params` and call again |
 
 ## Answering
@@ -43,5 +43,5 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 - `/materials/thermo/` returns one document per functional (`thermo_type`); filter `thermo_types` or use `/materials/summary/`, which carries one value per material.
 - When a count is the question, report the total from the first line of the result, not the number of rows returned.
 - Results may include the GNoME dataset depending on the API key's access and query settings. GNoME consists mainly of predicted structures that are stable on the convex hull. Queries that include GNoME therefore return higher total counts and a larger share of on-hull compounds than core MP. Report the counts and stability values returned by the tools.
-- MP's identifiers are AlphaIDs (`mp-aaaaaaft`) and results carry them in that form; cite them as returned. Queries accept the older `mp-149` form too. When the user gave an id in the `mp-149` form, or you are matching ids in a paper, add `"id_format": "legacy"` to `params` so the results come back in that form; otherwise leave ids as MP returns them.
+- MP's identifiers are AlphaIDs (`mp-aaaaaebl`) and results carry them in that form; cite them as returned. Queries accept the older `mp-2741` form too. When the user gave an id in the `mp-2741` form, or you are matching ids in a paper, add `"id_format": "legacy"` to `params` so the results come back in that form; otherwise leave ids as MP returns them.
 - A tool error that names a missing filter or field means the name was wrong: run `describe_endpoint` and use the name it lists.
