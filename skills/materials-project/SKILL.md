@@ -19,21 +19,21 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 | Question | Call |
 |---|---|
 | A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-149"})` |
-| Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "NaFePO4"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
-| Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "Li-Fe-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
-| A screen by property ranges | `params={"elements": "Ba,O", "nelements": 3, "is_stable": True, "band_gap_min": 2, "band_gap_max": 3}`; ranges are `<field>_min` / `<field>_max` |
+| Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "HfO2"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
+| Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "K-Nb-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
+| A screen by property ranges | `params={"elements": "Sr,S", "nelements": 3, "is_stable": True, "band_gap_min": 1, "band_gap_max": 2}`; ranges are `<field>_min` / `<field>_max` |
 | How many materials satisfy a filter | the same `query` with `limit=1`; read the total on the first line |
 | A ranked list ("ten highest bulk moduli") | `sort="-k_vrh"` on `/materials/summary/`, and also filter `"k_vrh_min": 0` so documents without the value drop out. Only summary, electrodes, XAS and molecules support `sort`; elsewhere fetch and sort yourself |
 | What a compound decomposes into | `fields=["material_id","energy_above_hull","decomposes_to"]` |
 | Direct or indirect gap, band edges | `fields=["band_gap","is_gap_direct","vbm","cbm"]` |
 | Elastic, dielectric, magnetic, electrode, surface, provenance, XAS, synthesis data | the endpoint of that name (`/materials/elasticity/`, `/materials/dielectric/`, `/materials/magnetism/`, `/materials/insertion_electrodes/`, `/materials/surface_properties/`, `/materials/provenance/`, `/materials/xas/`, `/materials/synthesis/`); `describe_endpoint` lists its fields. Summary also carries `bulk_modulus` and `shear_modulus` (objects with `voigt`, `reuss` and `vrh`, filtered as `k_vrh_min` and so on), `ordering`, `total_magnetization`, `e_total`, `n` |
-| A structure as a file | `get_object("get_structure_by_material_id", {"material_id": "mp-149", "conventional_unit_cell": True}, format="cif")` or `"poscar"`; `format="summary"` gives formula, space group and lattice parameters |
+| A structure as a file | `get_object("get_structure_by_material_id", {"material_id": "mp-2741", "conventional_unit_cell": True}, format="cif")` or `"poscar"`; `format="summary"` gives formula, space group and lattice parameters |
 | Which MP entry matches a given structure | `query("/materials/core/find_structure/", body=<pymatgen Structure as_dict>)` |
 | Band structure or DOS, with a plot | `get_object("get_bandstructure_by_material_id", {"material_id": "mp-149"})` / `get_dos_by_material_id`; the summary gives gap, direct or indirect, and the transition k-points |
 | Phonons, dynamical stability | `get_object("get_phonon_bandstructure_by_material_id", {...})` reports imaginary modes and the frequency range; `get_phonon_dos_by_material_id` gives Cv, S and F at several temperatures |
-| A phase diagram | `get_object("materials.thermo.get_phase_diagram_from_chemsys", {"chemsys": "Fe-Li-O"})`: stable phases with formation energies, and the plot |
-| Entries for your own thermodynamics | `get_object("get_entries_in_chemsys", {"elements": "Li-Fe-O"}, format="json")` |
-| Pourbaix (aqueous stability) | `get_object("get_pourbaix_entries", {"chemsys": "Zn"})`, then build the diagram from the JSON |
+| A phase diagram | `get_object("materials.thermo.get_phase_diagram_from_chemsys", {"chemsys": "K-Nb-O"})`: stable phases with formation energies, and the plot |
+| Entries for your own thermodynamics | `get_object("get_entries_in_chemsys", {"elements": "K-Nb-O"}, format="json")` |
+| Pourbaix (aqueous stability) | `get_object("get_pourbaix_entries", {"chemsys": "Cr"})`, then build the diagram from the JSON |
 | Equilibrium crystal shape, surface energies | `get_object("get_wulff_shape", {"material_id": "mp-149"})` |
 | More rows than one call returns | pass `"_skip": N` in `params` and call again |
 
