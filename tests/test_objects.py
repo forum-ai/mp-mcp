@@ -63,6 +63,28 @@ def test_dos_summary():
     assert "gap" in text
 
 
+def test_json_of_entries_whose_data_has_element_keys():
+    """MP entries carry data['oxidation_states'] keyed by Element, which pymatgen's own as_dict cannot write."""
+    import json
+
+    from monty.json import MontyDecoder
+    from pymatgen.analysis.phase_diagram import PhaseDiagram
+    from pymatgen.core import Element
+    from pymatgen.entries.computed_entries import ComputedEntry
+
+    def entries():
+        return [ComputedEntry(c, e, data={"oxidation_states": {Element(el): 0.0 for el in els}})
+                for c, e, els in [("Li", -1.9, ["Li"]), ("O2", -9.8, ["O"]), ("Li2O", -14.3, ["Li", "O"])]]
+
+    with pytest.raises(TypeError, match="keys must be"):
+        entries()[0].as_dict()
+    back = json.loads(objects.to_json(entries()), cls=MontyDecoder)
+    assert [type(e).__name__ for e in back] == ["ComputedEntry"] * 3
+    assert back[2].data["oxidation_states"] == {"Li": 0.0, "O": 0.0}
+    pd = json.loads(objects.to_json(PhaseDiagram(entries())), cls=MontyDecoder)
+    assert sorted(e.composition.reduced_formula for e in pd.stable_entries) == ["Li", "Li2O", "O2"]
+
+
 def test_unknown_objects_fall_back_to_json_text():
     text, png = objects.summarize({"a": 1})
     assert "dict" in text and png is None

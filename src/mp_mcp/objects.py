@@ -329,7 +329,29 @@ class Store:
         return None
 
 
+def _entries(obj: Any):
+    """The entries in obj: one entry, a list of them, or those of a phase diagram."""
+    if isinstance(obj, (list, tuple)):
+        for o in obj:
+            yield from _entries(o)
+    elif hasattr(obj, "all_entries"):
+        yield from _entries(obj.all_entries)
+    elif isinstance(getattr(obj, "data", None), dict):
+        yield obj
+
+
+def _str_keys(v: Any) -> Any:
+    """v with each dict key that JSON cannot write, such as a pymatgen Element, as its string."""
+    if isinstance(v, dict):
+        return {k if isinstance(k, (str, int, float, bool, type(None))) else str(k): _str_keys(x) for k, x in v.items()}
+    return [_str_keys(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
 def to_json(obj: Any) -> bytes:
+    # MP entries hold data["oxidation_states"] with Element keys, and the as_dict of a pymatgen entry
+    # raises on those, so entries and phase diagrams gave no JSON at all.
+    for e in _entries(obj):
+        e.data = _str_keys(e.data)
     data = json.dumps(obj, cls=MontyEncoder).encode()
     if len(data) > MAX_OBJECT_BYTES:
         raise TooLarge(f"{len(data):,} bytes of JSON; this server returns at most {MAX_OBJECT_BYTES:,}. "
