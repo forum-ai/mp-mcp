@@ -156,7 +156,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
 
     @mcp.tool(**TOOL)
     def list_endpoints(
-        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'debye_temperature'")] = "",
+        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'alloy_pair'")] = "",
     ):
         """List every Materials Project REST endpoint with a one-line summary.
         With search, list only the endpoints that have a filter or returned field whose name or
