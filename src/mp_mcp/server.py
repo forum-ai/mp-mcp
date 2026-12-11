@@ -203,7 +203,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         fields: Annotated[list[str] | None, Field(description="Returned fields to include (see describe_endpoint). Ask only for what you need; empty means the whole document.")] = None,
         params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Sr,S', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 1, 'band_gap_max': 2}. Lists become comma-separated. _skip pages past the limit.")] = None,
         limit: Annotated[int, Field(description=f"Maximum rows to return (at most {MAX_ROWS}). Use 1 to get just the total count.", ge=1)] = 20,
-        sort: Annotated[str, Field(description="Optional comma-separated fields to sort by; prefix - for descending, e.g. '-band_gap'. Only some endpoints support it (describe_endpoint says).")] = "",
+        sort: Annotated[str, Field(description="Optional single field to sort by, e.g. '-band_gap'. Prefix - for descending. Only some endpoints support it (describe_endpoint says).")] = "",
         body: Annotated[dict[str, Any] | None, Field(description="JSON body, only for POST endpoints such as /materials/core/find_structure/ (a pymatgen Structure as_dict)")] = None,
     ):
         """Run one Materials Project endpoint and return matching documents as JSON rows,
