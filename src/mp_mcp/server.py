@@ -68,7 +68,7 @@ count, query with limit=1 and read the total; for more rows than the limit, pass
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
 list_objects and get_object; a structure comes as cif or poscar with format='cif'. For how MP \
 computes a value, use docs_search. Cite material_ids. MP's identifiers are AlphaIDs \
-(mp-aaaaaaft); queries accept the older mp-149 form too, and when the user gave an id in that \
+(mp-aaaaaebl); queries accept the older mp-2741 form too, and when the user gave an id in that \
 form or is matching a paper, pass id_format='legacy' in params to get results in it."""
 
 
@@ -156,7 +156,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
 
     @mcp.tool(**TOOL)
     def list_endpoints(
-        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'thermal_conductivity'")] = "",
+        search: Annotated[str, Field(description="Optional text to keep only endpoints with a matching filter or returned field, e.g. 'alloy_pair'")] = "",
     ):
         """List every Materials Project REST endpoint with a one-line summary.
         With search, list only the endpoints that have a filter or returned field whose name or
@@ -201,9 +201,9 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
     async def query(
         path: Annotated[str, Field(description="Endpoint path from list_endpoints")],
         fields: Annotated[list[str] | None, Field(description="Returned fields to include (see describe_endpoint). Ask only for what you need; empty means the whole document.")] = None,
-        params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Ba,O', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 2, 'band_gap_max': 3}. Lists become comma-separated. _skip pages past the limit.")] = None,
+        params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Sr,S', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 1, 'band_gap_max': 2}. Lists become comma-separated. _skip pages past the limit.")] = None,
         limit: Annotated[int, Field(description=f"Maximum rows to return (at most {MAX_ROWS}). Use 1 to get just the total count.", ge=1)] = 20,
-        sort: Annotated[str, Field(description="Optional comma-separated fields to sort by; prefix - for descending, e.g. '-band_gap'. Only some endpoints support it (describe_endpoint says).")] = "",
+        sort: Annotated[str, Field(description="Optional single field to sort by, e.g. '-band_gap'. Prefix - for descending. Only some endpoints support it (describe_endpoint says).")] = "",
         body: Annotated[dict[str, Any] | None, Field(description="JSON body, only for POST endpoints such as /materials/core/find_structure/ (a pymatgen Structure as_dict)")] = None,
     ):
         """Run one Materials Project endpoint and return matching documents as JSON rows,
@@ -253,7 +253,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
     @mcp.tool(**TOOL)
     async def get_object(
         method: Annotated[str, Field(description="Method name from list_objects, e.g. get_bandstructure_by_material_id or materials.thermo.get_phase_diagram_from_chemsys")],
-        args: Annotated[dict[str, Any] | None, Field(description="Keyword arguments for the method, e.g. {'material_id': 'mp-149'} or {'material_id': 'mp-149', 'conventional_unit_cell': True}")] = None,
+        args: Annotated[dict[str, Any] | None, Field(description="Keyword arguments for the method, e.g. {'material_id': 'mp-2741'} or {'material_id': 'mp-2741', 'conventional_unit_cell': True}")] = None,
         format: Annotated[Literal["summary", "json", "cif", "poscar"], Field(description="summary: readable text plus a plot. json: the full pymatgen object (as_dict), inline when small, else a file path or download link; load it with monty.serialization.loadfn. cif or poscar: a structure as that text format (structures only).")] = "summary",
     ) -> list:
         """Call one mp-api object method and return its result: a short readable summary with
@@ -334,7 +334,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
 
         @mcp.tool(**TOOL)
         async def docs_search(
-            query: Annotated[str, Field(description="What to look up, e.g. 'energy above hull' or 'r2SCAN mixing scheme'")],
+            query: Annotated[str, Field(description="What to look up, e.g. 'charge density' or 'alloy pairs'")],
         ):
             """Search the Materials Project documentation (methodology, data definitions, API
             usage) and return matching passages with links to their pages."""
