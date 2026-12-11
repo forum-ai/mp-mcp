@@ -256,7 +256,7 @@ claude plugin validate .
 
 Installed copies update this way:
 
-- **Claude Code:** users stay on their copy until the version string changes, which is why step 1 is what releases it. They get the new one with `claude plugin marketplace update forum-ai-mp-mcp`, or on their own if they turned on auto-update for the marketplace (`/plugin` → Marketplaces → Enable auto-update).
+- **Claude Code:** users stay on their copy until the version string changes, which is why step 1 is what releases it. They get the new one with `claude plugin marketplace update forum-ai-mp-mcp` and then `claude plugin update mp-mcp@forum-ai-mp-mcp`, or on their own if they turned on auto-update for the marketplace (`/plugin` → Marketplaces → Enable auto-update).
 - **Gemini CLI:** it offers the update when `main` moves; `gemini extensions update mp-mcp` takes it at once.
 - **Codex:** running the README's Codex block again downloads `main` and installs it.
 - **Antigravity:** its documentation does not say how plugins installed from GitHub update; uninstalling and installing again works.
