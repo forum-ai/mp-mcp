@@ -68,7 +68,7 @@ count, query with limit=1 and read the total; for more rows than the limit, pass
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
 list_objects and get_object; a structure comes as cif or poscar with format='cif'. For how MP \
 computes a value, use docs_search. Cite material_ids. MP's identifiers are AlphaIDs \
-(mp-aaaaaaft); queries accept the older mp-149 form too, and when the user gave an id in that \
+(mp-aaaaaebl); queries accept the older mp-2741 form too, and when the user gave an id in that \
 form or is matching a paper, pass id_format='legacy' in params to get results in it."""
 
 
