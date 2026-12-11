@@ -34,7 +34,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 | A phase diagram | `get_object("materials.thermo.get_phase_diagram_from_chemsys", {"chemsys": "K-Nb-O"})`: stable phases with formation energies, and the plot |
 | Entries for your own thermodynamics | `get_object("get_entries_in_chemsys", {"elements": "K-Nb-O"}, format="json")` |
 | Pourbaix (aqueous stability) | `get_object("get_pourbaix_entries", {"chemsys": "Cr"})`, then build the diagram from the JSON |
-| Equilibrium crystal shape, surface energies | `get_object("get_wulff_shape", {"material_id": "mp-126"})` |
+| Equilibrium crystal shape, surface energies | `get_object("get_wulff_shape", {"material_id": "mp-124"})` |
 | More rows than one call returns | pass `"_skip": N` in `params` and call again |
 
 ## Answering
