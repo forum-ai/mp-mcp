@@ -187,8 +187,8 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         out += [f"  {p['name']} ({p['type']}): {p['description']}" for p in params]
         if ep.body:
             out += ["", f"Request body: {ep.body.get('description') or ep.body.get('title') or 'JSON object'}"]
-        out += ["", "Sorting: " + ("pass sort='-field' to query; also filter on that field (e.g. field_min) so documents "
-                                   "without it are left out." if control(ep, "sort")
+        out += ["", "Sorting: " + ("pass sort='-field' to query, or sort='field' for ascending order. An ascending sort "
+                                   "lists documents without the field first." if control(ep, "sort")
                                    else "not supported by this endpoint; sort the rows yourself.")]
         if not ep.fields:
             out += ["", "Returned fields: not described in MP's spec. query returns the whole documents; leave fields empty."]
