@@ -305,7 +305,7 @@ def structure_text(obj: Any, fmt: str) -> str:
 
 # ---------------------------------------------------------------- files and download links
 class Store:
-    """Objects an http server hands out as short-lived download links.
+    """Files an http server hands out as short-lived download links.
     Holds at most STORE_BYTES in memory; the oldest links go first when it is full."""
 
     def __init__(self) -> None:
@@ -333,14 +333,13 @@ class Store:
 def to_json(obj: Any) -> bytes:
     data = json.dumps(obj, cls=MontyEncoder).encode()
     if len(data) > MAX_OBJECT_BYTES:
-        raise TooLarge(f"{len(data):,} bytes of JSON; this server returns at most {MAX_OBJECT_BYTES:,}. "
-                       "Fetch this object with mp-api directly, or ask for the summary.")
+        raise TooLarge(f"{len(data):,} bytes of JSON. This server returns at most {MAX_OBJECT_BYTES:,}.")
     return data
 
 
 def output_dir() -> Path:
-    """Where a local (stdio) server writes objects: MP_MCP_OUTPUT_DIR, else a cache folder
-    in the user's home, never the current directory (which is whatever project the client opened)."""
+    """Where a local (stdio) server writes files: MP_MCP_OUTPUT_DIR, else (with no output_file) a cache
+    folder in the user's home."""
     if env := os.environ.get("MP_MCP_OUTPUT_DIR"):
         return Path(env).expanduser().resolve()
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
@@ -348,14 +347,34 @@ def output_dir() -> Path:
 
 
 def file_name(method: str, args: dict[str, Any], ext: str) -> str:
-    """One name per method and arguments, so objects of two materials never share a file."""
+    """One name per method (or query path) and arguments, so objects of two materials never share a file."""
     tag = hashlib.sha1(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()[:10]
     return f"{method.replace('.', '_')}_{tag}.{ext}"
 
 
-def local_file(data: bytes, name: str) -> Path:
-    out = output_dir()
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / name
-    path.write_bytes(data)
+def local_file(data: bytes, name: str, output_file: str) -> Path:
+    """Write data where a local (stdio) server puts a file. With MP_MCP_OUTPUT_DIR set, it goes there
+    under the name of output_file. Otherwise output_file must sit inside the folder the server
+    started in (the client's project), and that folder must not be the root folder, the home folder or one
+    above it. With no output_file, it goes to output_dir() under name. deliver refuses hidden names. Here,
+    a link that resolves into a hidden folder is refused, and so is an existing file under output_file."""
+    if os.environ.get("MP_MCP_OUTPUT_DIR") or not output_file:
+        path = output_dir() / (Path(output_file).name or name)
+    else:
+        root = Path.cwd().resolve()
+        path = (root / output_file).resolve()
+        if root == Path(root.anchor) or Path.home().resolve().is_relative_to(root) or not path.is_relative_to(root):
+            raise ValueError(f"output_file must be inside {root}, the folder this server started in, and that folder "
+                             "must not be the root folder, the home folder or one above it. Leave output_file empty "
+                             f"to write to {output_dir()}.")
+        if any(p.startswith(".") for p in path.relative_to(root).parts):  # a link into .git, .env or the like
+            raise ValueError("output_file must not be or sit in a hidden file or folder, such as .git or .env.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not output_file:
+        path.unlink(missing_ok=True)  # replace our own file, never write through a link left under its name
+    try:
+        with path.open("xb") as f:  # never replace a file the user named
+            f.write(data)
+    except FileExistsError:
+        raise ValueError(f"{path} already exists. Choose another output_file, or leave it empty.") from None
     return path
