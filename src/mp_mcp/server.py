@@ -194,13 +194,14 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             out += ["", "Returned fields: not described in MP's spec. Read one row with limit=1, then pass only the top-level keys you need as fields."]
         else:
             out += ["", f"Returned fields ({len(fields)}), for the fields argument of query:"]
-            out += [f"  {n} ({f['type']}): {f['description']}" for n, f in fields.items()]
+            out += [f"  {n} ({f['type']}): {f['description']}" + (f" (parts: {', '.join(f['parts'])})" if f["parts"] else "")
+                    for n, f in fields.items()]
         return "\n".join(out)
 
     @mcp.tool(**TOOL)
     async def query(
         path: Annotated[str, Field(description="Endpoint path from list_endpoints")],
-        fields: Annotated[list[str] | None, Field(description="Returned fields to include (see describe_endpoint). Ask only for what you need. Left empty, most endpoints return only a few default fields.")] = None,
+        fields: Annotated[list[str] | None, Field(description="Returned fields to include (see describe_endpoint). Ask only for what you need. On most endpoints a dotted name such as symmetry.symbol returns one part of a field. Left empty, most endpoints return only a few default fields.")] = None,
         params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Sr,S', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 1, 'band_gap_max': 2}. Lists become comma-separated. _skip=N skips the first N rows.")] = None,
         limit: Annotated[int, Field(description=f"Maximum rows to return (at most {MAX_ROWS}). Use 1 to get just the total count.", ge=1)] = 20,
         sort: Annotated[str, Field(description="Optional single field to sort by, e.g. '-band_gap'. Prefix - for descending. Only some endpoints support it (describe_endpoint says).")] = "",
