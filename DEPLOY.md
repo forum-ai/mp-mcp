@@ -9,7 +9,7 @@ Nothing about the API is written down in this repository. At startup the server 
 | Tool | What it does |
 |---|---|
 | `list_endpoints(search)` | Every MP REST endpoint, one line each. With `search`, only the endpoints that have a matching filter or returned field, with the matches named |
-| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, with the descriptions MP publishes, and whether it supports sorting |
+| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, with the descriptions MP publishes, the parts of each object field, and whether it supports sorting |
 | `query(path, fields, params, limit, sort, body)` | Runs one endpoint; returns the total number of matches and the rows as JSON. `limit=1` gives just the count; `_skip` in `params` pages further |
 | `list_objects(search)` | The `mp-api` methods that return whole objects (36 today) |
 | `get_object(method, args, format)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`), inline when small, else a file or a download link. `cif` or `poscar`: a structure as that format |
