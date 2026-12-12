@@ -19,7 +19,7 @@ The `materials-project` server exposes every MP REST endpoint and every `mp-api`
 | Question | Call |
 |---|---|
 | A property of a known material | `query("/materials/summary/", fields=[...], params={"material_ids": "mp-2741"})` |
-| Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry","energy_above_hull"], params={"formula": "HfO2"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
+| Every polymorph of a formula, with stability | `query("/materials/summary/", fields=["material_id","symmetry.symbol","energy_above_hull"], params={"formula": "HfO2"}, limit=50)`; lowest `energy_above_hull` is MP's ground state |
 | Stable phases in a chemical system | the phase diagram (the "A phase diagram" row below). A `query` with `params={"chemsys": "K-Nb-O", "is_stable": True}` matches only that exact system, so it returns the stable ternaries without the elements and binaries |
 | A screen by property ranges | `params={"elements": "Sr,S", "nelements": 3, "is_stable": True, "band_gap_min": 1, "band_gap_max": 2}`; ranges are `<field>_min` / `<field>_max` |
 | How many materials satisfy a filter | the same `query` with `limit=1`; read the total on the first line |

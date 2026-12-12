@@ -43,7 +43,7 @@ CASES = [
     ("property by legacy mp-id (result carries the stored AlphaID)", "query", {"path": "/materials/summary/", "fields": ["material_id", "band_gap", "energy_above_hull"], "params": {"material_ids": "mp-149"}}, "band_gap"),
     ("same, asking for legacy ids back", "query", {"path": "/materials/summary/", "fields": ["material_id"], "params": {"material_ids": "mp-149", "id_format": "legacy"}}, "mp-149"),
     ("several mp-ids as a list", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty"], "params": {"material_ids": ["mp-149", "mp-2534"]}}, "GaAs"),
-    ("polymorphs of a formula", "query", {"path": "/materials/summary/", "fields": ["material_id", "symmetry", "energy_above_hull"], "params": {"formula": "NaFePO4"}, "limit": 50}, "energy_above_hull"),
+    ("polymorphs of a formula", "query", {"path": "/materials/summary/", "fields": ["material_id", "symmetry.symbol", "energy_above_hull"], "params": {"formula": "NaFePO4"}, "limit": 50}, lambda t: '"symmetry": {"symbol": "' in t),
     ("stable phases in a chemsys", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty"], "params": {"chemsys": "Li-Fe-O", "is_stable": True}, "limit": 50}, lambda t: "LiFeO2" in t or "Fe" in t),
     ("range screen (Ba ternary oxides, 2-3 eV)", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty", "band_gap"], "params": {"elements": "Ba,O", "nelements": 3, "is_stable": True, "band_gap_min": 2, "band_gap_max": 3}, "limit": 10}, lambda t: int(t.split()[0]) > 5),
     ("count only (limit=1)", "query", {"path": "/materials/summary/", "fields": ["material_id"], "params": {"elements": "Li,O", "is_stable": True}, "limit": 1}, lambda t: int(t.split()[0]) > 50 and "1 returned" in t),

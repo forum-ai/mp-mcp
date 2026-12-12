@@ -83,7 +83,8 @@ def _doc_fields(spec: dict[str, Any], op: dict[str, Any]) -> dict[str, dict[str,
     except (KeyError, StopIteration, TypeError):
         return {}
     return {
-        name: {"type": _type(s), "description": (s.get("description") or s.get("title") or "").strip()}
+        name: {"type": _type(s), "description": (s.get("description") or s.get("title") or "").strip(),
+               "parts": list(schemas.get(_type(s).removeprefix("list of "), {}).get("properties", {}))}  # what a dotted name can pick, e.g. symmetry.symbol
         for name, s in doc.get("properties", {}).items()
     }
 

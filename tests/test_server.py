@@ -37,6 +37,17 @@ async def test_list_and_describe(mcp):
         await call(mcp, "describe_endpoint", {"path": "/no/such/"})
 
 
+async def test_describe_endpoint_lists_the_parts_of_object_fields(mcp):
+    desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": "symmetry"}))
+    assert ("  symmetry (SymmetryData): Symmetry data for this material. (parts: crystal_system, symbol, hall, number, "
+            "point_group, symprec, angle_tolerance, version)") in desc.splitlines()
+    desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": "decomposes_to"}))
+    assert ("  decomposes_to (list of DecompositionProduct): List of decomposition data for this material. "
+            "Only valid for metastable or unstable material. (parts: material_id, formula, amount)") in desc.splitlines()
+    desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": "band_gap"}))
+    assert "parts" not in desc
+
+
 async def test_list_endpoints_search_finds_a_field_on_any_endpoint(mcp):
     found = text(await call(mcp, "list_endpoints", {"search": "thermal_conductivity"}))
     assert "(1, MP API" in found and "/materials/elasticity/" in found and "matches: thermal_conductivity" in found
@@ -82,7 +93,9 @@ async def test_query_without_fields_says_only_defaults_came_back(mcp, mp_api):
         assert "default fields" not in text(await call(mcp, "query", {"path": path}))
     async with Client(mcp) as c:
         tool = next(t for t in await c.list_tools() if t.name == "query")
-    assert tool.input_schema["properties"]["fields"]["description"].endswith("Left empty, most endpoints return only a few default fields.")
+    assert tool.input_schema["properties"]["fields"]["description"].endswith(
+        "On most endpoints a dotted name such as symmetry.symbol returns one part of a field. "
+        "Left empty, most endpoints return only a few default fields.")
 
 
 async def test_query_caps_rows_and_characters(mcp, mp_api, monkeypatch):
