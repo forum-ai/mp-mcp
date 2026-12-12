@@ -200,6 +200,8 @@ async def test_get_object_summary_and_json_file(mcp, monkeypatch, tmp_path):
     assert path.endswith(".json") and loadfn(path) == si
     out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "format": "json", "output_file": "si.json"}))
     assert f"written to {(tmp_path / 'si.json').resolve()}." in out and loadfn(tmp_path / "si.json") == si
+    with pytest.raises(ToolError, match="output_file needs format json, cif, or poscar"):
+        await call(mcp, "get_object", {"method": "get_structure_by_material_id", "output_file": "si2.json"})
     with pytest.raises(ToolError):
         await call(mcp, "get_object", {"method": "not_a_method"})
 
@@ -227,6 +229,8 @@ async def test_query_keeps_asked_keys_where_mp_takes_no_fields(mcp, mp_api, monk
     assert payload(out) == [{"material_id": "mp-0", "band_gap": 2.0}]  # MP picks the fields here, so query keeps the row
     out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "fields": ["doi"], "params": {"_skip": 300}}))
     assert out == "300 matches; 0 returned.\n[]"
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "params": {"_skip": 300}, "output_file": "none.json"}))
+    assert out.startswith("300 matches; 0 returned. Returned rows: 2 bytes written to ") and loadfn(re.search(r"written to (\S+)\.", out)[1]) == []
     out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "fields": ["doi", "material_id.x"], "limit": 1}))
     assert "No row has doi. The rows have band_gap, material_id." in out and '[{"material_id": "mp-0"}]' in out
     monkeypatch.setattr(srv, "MAX_ROWS", 50)
@@ -529,6 +533,9 @@ async def test_query_rows_and_output_file(mcp, mp_api, monkeypatch, tmp_path):
     args = {"path": "/materials/summary/", "fields": ["material_id", "band_gap"], "limit": 200}
     monkeypatch.delenv("MP_MCP_OUTPUT_DIR")
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))  # no output_file and no folder set: the cache folder
+    out = text(await call(mcp, "query", args))
+    assert f"written to {(tmp_path / 'cache/mp-mcp/objects').resolve()}/query_materials_summary_" in out
     out = text(await call(mcp, "query", {**args, "output_file": "data/gaps.json"}))
     assert f"written to {tmp_path.resolve() / 'data/gaps.json'}." in out and len(out) < srv.MAX_CHARS + 1_000
     assert len(loadfn(tmp_path / "data/gaps.json")) == 200

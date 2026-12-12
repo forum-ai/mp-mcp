@@ -317,7 +317,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True, writes_fi
             if rows and keys - have:
                 missing = f" No row has {', '.join(sorted(keys - have))}. The rows have {', '.join(sorted(have))}."
         text, note = _fit(rows, MAX_CHARS)
-        if rows:
+        if rows or output_file:
             name = objects.file_name("query_" + ep.path.strip("/").replace("/", "_"), {"params": q, "fields": fields, "body": body}, "json")
             try:
                 data = objects.to_json(rows)
@@ -347,13 +347,15 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True, writes_fi
     async def get_object(
         method: Annotated[str, Field(description="Method name from list_objects, e.g. get_bandstructure_by_material_id or materials.thermo.get_phase_diagram_from_chemsys")],
         args: Annotated[dict[str, Any] | None, Field(description="Keyword arguments for the method, e.g. {'material_id': 'mp-2741'} or {'material_id': 'mp-2741', 'conventional_unit_cell': True}")] = None,
-        format: Annotated[Literal["summary", "json", "cif", "poscar"], Field(description="summary: readable text plus a plot. json: the full pymatgen object (as_dict). cif or poscar: one structure in that format. json, cif, and poscar come as a file path or a download link.")] = "summary",
+        format: Annotated[Literal["summary", "json", "cif", "poscar"], Field(description="summary: readable text plus a plot. json: the full pymatgen object (as_dict). cif or poscar: one structure in that format. json, cif, and poscar come as a file path or a download link. Only these take output_file.")] = "summary",
         output_file: OutputFile = "",
     ) -> list:
         """Call one mp-api object method and return its result: a short readable summary with
         a plot, the complete pymatgen object in JSON, or (for structures) a CIF or POSCAR."""
         if method not in methods:
             raise ToolError(f"No method {method!r}. Use a name from list_objects.")
+        if format == "summary" and output_file:
+            raise ToolError("output_file needs format json, cif, or poscar.")
         k = key()
         obj: Any = None
         with anyio.move_on_after(TIMEOUT) as scope:

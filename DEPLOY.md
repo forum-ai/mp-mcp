@@ -9,7 +9,7 @@ Nothing about the API is written down in this repository. At startup the server 
 | Tool | What it does |
 |---|---|
 | `list_endpoints(search)` | Every MP REST endpoint, one line each. With `search`, only the endpoints that have a matching filter or returned field, with the matches named |
-| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, the parts of each object field, and whether it supports sorting. With `search`, the matching names come with the descriptions MP publishes. Without it, a long list keeps the first sentence of most descriptions, which usually holds the unit or format |
+| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, the parts of each object field, and whether it supports sorting. With `search`, the matching names come with the descriptions MP publishes. Without it, a long list keeps the first sentence of each description, which usually holds the unit or format. It leaves out MP's generic "Query for" text and the text of `_min` and `_max` filters and of fields that list their parts |
 | `query(path, fields, params, limit, sort, body, output_file)` | Runs one endpoint. Returns the total on the first line whatever the `limit`, the returned rows as a JSON file (stdio) or a download link (http), and the first of them. `_skip` in `params` pages past the 500-row cap |
 | `list_objects(search)` | The `mp-api` methods that return whole objects (36 today) |
 | `get_object(method, args, format, output_file)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`). `cif` or `poscar`: a structure in that format. `json`, `cif`, and `poscar` come as a file (stdio) or a download link (http). `output_file` names the file |
