@@ -298,7 +298,7 @@ def structure_text(obj: Any, fmt: str) -> str:
     if not structures or not all(isinstance(s, Structure) for s in structures):
         raise TypeError(f"format {fmt} is only for structures; this method returned a {type(obj).__name__}. Use summary or json.")
     if len(structures) > 1:  # one file per call, and Structure.from_file reads one structure
-        raise TypeError(f"format {fmt} holds one structure, and this method returned {len(structures)} structures. "
+        raise TypeError(f"format {fmt} gives one structure, and this method returned {len(structures)} structures. "
                         "Use json, which loadfn reads as a list.")
     return structures[0].to(fmt=fmt)
 

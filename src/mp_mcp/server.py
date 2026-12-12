@@ -66,8 +66,8 @@ most properties of a material in one document (energy_above_hull, band_gap, is_s
 ordering, ...); /materials/thermo/ returns one document per functional (thermo_types). For a \
 count, query with limit=1 and read the total; for more rows than the limit, pass _skip in params. \
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
-list_objects and get_object. It gives json, cif, and poscar as a file or a download link, so a structure comes \
-as a file with format='cif' or 'poscar'. For how MP \
+list_objects and get_object. get_object gives json, and a structure with format='cif' or 'poscar', \
+as a file or a download link. For how MP \
 computes a value, use docs_search. Cite material_ids. MP's identifiers are AlphaIDs \
 (mp-aaaaaebl); queries accept the older mp-2741 form too, and when the user gave an id in that \
 form or is matching a paper, pass id_format='legacy' in params to get results in it."""

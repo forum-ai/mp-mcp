@@ -282,6 +282,6 @@ def test_entry_list_truncation_and_long_fallback_json():
 def test_structure_text_refuses_a_list_of_structures(si):
     assert "_cell_length_a" in objects.structure_text([si], "cif")
     for fmt in ("cif", "poscar"):
-        msg = f"format {fmt} holds one structure, and this method returned 2 structures. Use json, which loadfn reads as a list."
+        msg = f"format {fmt} gives one structure, and this method returned 2 structures. Use json, which loadfn reads as a list."
         with pytest.raises(TypeError, match=f"^{re.escape(msg)}$"):
             objects.structure_text([si, si], fmt)
