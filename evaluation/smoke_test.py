@@ -2,8 +2,8 @@
 
 Builds the server in this process (live spec, docs tools on), connects to it as an MCP client
 and runs the requests a materials scientist would make, one per line. Needs MP_API_KEY in the
-environment (or PMG_MAPI_KEY in ~/.config/.pmgrc.yaml). Writes nothing. Exit code 1 if any
-request fails.
+environment (or PMG_MAPI_KEY in ~/.config/.pmgrc.yaml). Writes only get_object's files, to
+MP_MCP_OUTPUT_DIR or ~/.cache/mp-mcp/objects. Exit code 1 if any request fails.
 
     export MP_API_KEY=...
     uv run evaluation/smoke_test.py            # all
@@ -72,9 +72,9 @@ CASES = [
     ("tasks", "query", {"path": "/materials/tasks/", "fields": ["task_id", "run_type"], "params": {"task_ids": "mp-149"}}, "run_type"),
     ("list objects", "list_objects", {"search": "phonon"}, "get_phonon_bandstructure_by_material_id"),
     ("structure summary", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}}, "Fd-3m"),
-    ("structure as CIF, conventional cell", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149", "conventional_unit_cell": True}, "format": "cif"}, "_cell_length_a"),
-    ("structure as POSCAR", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "poscar"}, "Si"),
-    ("structure as JSON", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "json"}, '"@class": "Structure"'),
+    ("structure as CIF, conventional cell", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149", "conventional_unit_cell": True}, "format": "cif"}, ".cif')"),
+    ("structure as POSCAR", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "poscar"}, ".vasp')"),
+    ("structure as JSON", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "json"}, ".json')"),
     ("band structure summary + plot", "get_object", {"method": "get_bandstructure_by_material_id", "args": {"material_id": "mp-149"}}, "IMAGE:band gap"),
     ("DOS summary + plot", "get_object", {"method": "get_dos_by_material_id", "args": {"material_id": "mp-149"}}, "IMAGE:Density of states"),
     ("phonon band structure", "get_object", {"method": "get_phonon_bandstructure_by_material_id", "args": {"material_id": "mp-149"}}, "imaginary modes"),

@@ -66,7 +66,8 @@ most properties of a material in one document (energy_above_hull, band_gap, is_s
 ordering, ...); /materials/thermo/ returns one document per functional (thermo_types). For a \
 count, query with limit=1 and read the total; for more rows than the limit, pass _skip in params. \
 For band structures, densities of states, phonons, phase diagrams and other objects, use \
-list_objects and get_object; a structure comes as cif or poscar with format='cif'. For how MP \
+list_objects and get_object. get_object gives json, and a structure with format='cif' or 'poscar', \
+as a file or a download link. For how MP \
 computes a value, use docs_search. Cite material_ids. MP's identifiers are AlphaIDs \
 (mp-aaaaaebl); queries accept the older mp-2741 form too, and when the user gave an id in that \
 form or is matching a paper, pass id_format='legacy' in params to get results in it."""
@@ -267,7 +268,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
     async def get_object(
         method: Annotated[str, Field(description="Method name from list_objects, e.g. get_bandstructure_by_material_id or materials.thermo.get_phase_diagram_from_chemsys")],
         args: Annotated[dict[str, Any] | None, Field(description="Keyword arguments for the method, e.g. {'material_id': 'mp-2741'} or {'material_id': 'mp-2741', 'conventional_unit_cell': True}")] = None,
-        format: Annotated[Literal["summary", "json", "cif", "poscar"], Field(description="summary: readable text plus a plot. json: the full pymatgen object (as_dict), inline when small, else a file path or download link; load it with monty.serialization.loadfn. cif or poscar: a structure as that text format (structures only).")] = "summary",
+        format: Annotated[Literal["summary", "json", "cif", "poscar"], Field(description="summary: readable text plus a plot. json: the full pymatgen object (as_dict). cif or poscar: one structure in that format. json, cif, and poscar come as a file path or a download link.")] = "summary",
     ) -> list:
         """Call one mp-api object method and return its result: a short readable summary with
         a plot, the complete pymatgen object in JSON, or (for structures) a CIF or POSCAR."""
@@ -285,34 +286,35 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         if scope.cancelled_caught:
             raise ToolError(f"{method} took longer than {TIMEOUT:.0f} s. Narrow the request (a smaller chemical system, "
                             "one material) or fetch it with mp-api directly.")
-        if format in objects.STRUCTURE_FORMATS:
-            try:
-                return [_t(objects.structure_text(obj, format))]
-            except TypeError as exc:
-                raise ToolError(str(exc)) from None
         if format == "summary":
             text, png = await anyio.to_thread.run_sync(objects.summarize, obj, ID_FORMAT)
             return [_t(text), Image(data=png, format="png")] if png else [_t(text)]
-        try:
-            data = await anyio.to_thread.run_sync(objects.to_json, obj)
-        except objects.TooLarge as exc:
-            raise ToolError(str(exc)) from None
-        except (TypeError, ValueError) as exc:
-            raise ToolError(f"{method} returned something that cannot be written as JSON ({exc}). Ask for the summary.") from None
-        if len(data) <= objects.INLINE_LIMIT:
-            return [_t(data.decode())]
-        name = f"{method.replace('.', '_')}.json"
+        if format in objects.STRUCTURE_FORMATS:
+            try:
+                data = objects.structure_text(obj, format).encode()
+            except TypeError as exc:
+                raise ToolError(str(exc)) from None
+            ext, load = objects.STRUCTURE_FORMATS[format], "pymatgen.core.Structure.from_file"
+        else:
+            try:
+                data = await anyio.to_thread.run_sync(objects.to_json, obj)
+            except objects.TooLarge as exc:
+                raise ToolError(str(exc)) from None
+            except (TypeError, ValueError) as exc:
+                raise ToolError(f"{method} returned something that cannot be written as JSON ({exc}). Ask for the summary.") from None
+            ext, load = "json", "monty.serialization.loadfn"
+        name = objects.file_name(method, args or {}, ext)
         try:
             request = get_http_request()
         except RuntimeError:
             request = None
         if request is None:  # stdio: the user's own machine
-            path = objects.local_file(data, method, args or {})
-            return [_t(f"{len(data):,} bytes written to {path}. Load it with monty.serialization.loadfn('{path}').")]
+            path = objects.local_file(data, name)
+            return [_t(f"{len(data):,} bytes written to {path}. Load it with {load}('{path}').")]
         base = os.environ.get("MP_MCP_PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
         token = store.put(data, name)
         return [_t(f"{len(data):,} bytes. Download within {objects.LINK_TTL // 60} minutes: {base}/objects/{token} "
-                f"(save as {name}, then monty.serialization.loadfn).")]
+                f"(save as {name}, then {load}).")]
 
     @mcp.custom_route("/objects/{token}", methods=["GET"])
     async def download(request: Request) -> Response:
@@ -320,7 +322,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
         if item is None:
             return JSONResponse({"error": "expired or unknown link"}, status_code=404)
         data, name = item
-        return Response(data, media_type="application/json",
+        return Response(data, media_type="application/json" if name.endswith(".json") else "text/plain",
                         headers={"content-disposition": f'attachment; filename="{name}"'})
 
     @mcp.custom_route("/", methods=["GET"])

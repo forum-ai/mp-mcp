@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
+from monty.serialization import loadfn
 from starlette.testclient import TestClient
 
 from mp_mcp import objects
@@ -176,7 +177,7 @@ def test_local_key_falls_back_to_pymatgen_settings(monkeypatch):
             keys.api_key()
 
 
-async def test_get_object_summary_and_large_json(mcp, monkeypatch, tmp_path):
+async def test_get_object_summary_and_json_file(mcp, monkeypatch, tmp_path):
     from pymatgen.core import Lattice, Structure
 
     si = Structure(Lattice.cubic(5.47), ["Si"] * 8, [[0, 0, 0], [0.25, 0.25, 0.25], [0, 0.5, 0.5], [0.25, 0.75, 0.75],
@@ -184,12 +185,12 @@ async def test_get_object_summary_and_large_json(mcp, monkeypatch, tmp_path):
     monkeypatch.setattr(objects, "call", lambda key, method, args: si)
     out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}}))
     assert "Si, Fd-3m, 8 sites" in out
-    small = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {}, "format": "json"}))
-    assert json.loads(small)["@class"] == "Structure"
-    monkeypatch.setattr(objects, "INLINE_LIMIT", 100)
     monkeypatch.setenv("MP_MCP_OUTPUT_DIR", str(tmp_path))
-    big = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {}, "format": "json"}))
-    assert "written to" in big and list(tmp_path.glob("*.json"))
+    out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {}, "format": "json"}))
+    m = re.fullmatch(r"[\d,]+ bytes written to (.+)\. Load it with monty\.serialization\.loadfn\('\1'\)\.", out)
+    assert m, out
+    path = m.group(1)
+    assert path.endswith(".json") and loadfn(path) == si
     with pytest.raises(ToolError):
         await call(mcp, "get_object", {"method": "not_a_method"})
 
@@ -251,10 +252,15 @@ async def test_get_object_cif_and_size_guards(mcp, monkeypatch, tmp_path):
 
     si = Structure(Lattice.cubic(5.47), ["Si"] * 2, [[0, 0, 0], [0.25, 0.25, 0.25]])
     monkeypatch.setattr(objects, "call", lambda key, method, args: si)
-    cif = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "cif"}))
-    assert "_cell_length_a" in cif and "Si" in cif
-    poscar = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "format": "poscar"}))
-    assert "Direct" in poscar or "direct" in poscar
+    monkeypatch.setenv("MP_MCP_OUTPUT_DIR", str(tmp_path))
+    for fmt, ext in (("cif", ".cif"), ("poscar", ".vasp")):
+        out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": fmt}))
+        m = re.fullmatch(r"[\d,]+ bytes written to (.+)\. Load it with pymatgen\.core\.Structure\.from_file\('\1'\)\.", out)
+        assert m, out
+        path = m.group(1)
+        assert path.endswith(ext) and Structure.from_file(path).matches(si)
+        other = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-2741"}, "format": fmt}))
+        assert path not in other  # another material gets another file
     monkeypatch.setattr(objects, "call", lambda key, method, args: {"not": "a structure"})
     with pytest.raises(ToolError, match="only for structures"):
         await call(mcp, "get_object", {"method": "get_structure_by_material_id", "format": "cif"})
@@ -437,7 +443,6 @@ def test_health_route(mcp):
 
 
 async def test_hosted_download_link_and_object_route(mcp, monkeypatch):
-    monkeypatch.setattr(objects, "INLINE_LIMIT", 10)
     monkeypatch.setattr(objects, "call", lambda key, method, args: {"material_id": "mp-149", "data": "x" * 40})
     monkeypatch.setattr(srv, "get_http_request", lambda: SimpleNamespace(base_url="http://testserver/"))
     monkeypatch.delenv("MP_MCP_PUBLIC_URL", raising=False)
@@ -451,7 +456,7 @@ async def test_hosted_download_link_and_object_route(mcp, monkeypatch):
         r = c.get(f"/objects/{token}")
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("application/json")
-        assert 'filename="get_structure_by_material_id.json"' in r.headers["content-disposition"]
+        assert re.search(r'filename="get_structure_by_material_id_[0-9a-f]{10}\.json"', r.headers["content-disposition"])
         assert r.json() == {"material_id": "mp-149", "data": "x" * 40}
 
         missing = c.get("/objects/not-a-real-token")
@@ -464,6 +469,21 @@ async def test_hosted_download_link_and_object_route(mcp, monkeypatch):
             expired = c.get(f"/objects/{token}")
         assert expired.status_code == 404
         assert expired.json() == {"error": "expired or unknown link"}
+
+    from pymatgen.core import Lattice, Structure
+
+    si1 = Structure(Lattice.cubic(5.47), ["Si"], [[0, 0, 0]])
+    monkeypatch.setattr(objects, "call", lambda key, method, args: si1)
+    for fmt, ext in (("cif", "cif"), ("poscar", "vasp")):
+        out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": fmt}))
+        name = re.search(r"\(save as (\S+), then pymatgen\.core\.Structure\.from_file\)\.$", out).group(1)
+        with TestClient(mcp.http_app()) as c:
+            r = c.get(re.search(r"/objects/\S+", out).group(0))
+        assert r.headers["content-type"].startswith("text/plain") and Structure.from_str(r.text, fmt=fmt).matches(si1)
+        assert re.fullmatch(rf"get_structure_by_material_id_[0-9a-f]{{10}}\.{ext}", name)
+        assert f'filename="{name}"' in r.headers["content-disposition"]
+        other = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-2741"}, "format": fmt}))
+        assert name not in other  # another material gets another name
 
     monkeypatch.setenv("MP_MCP_PUBLIC_URL", "https://mp.example.org/")
     public_out = text(await call(mcp, "get_object", {"method": "get_structure_by_material_id", "format": "json"}))

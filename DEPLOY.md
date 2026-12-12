@@ -12,7 +12,7 @@ Nothing about the API is written down in this repository. At startup the server 
 | `describe_endpoint(path, search)` | One endpoint's filters and returned fields, with the descriptions MP publishes, the parts of each object field, and whether it supports sorting |
 | `query(path, fields, params, limit, sort, body)` | Runs one endpoint; returns the total number of matches and the rows as JSON. `limit=1` gives just the count; `_skip` in `params` pages further |
 | `list_objects(search)` | The `mp-api` methods that return whole objects (36 today) |
-| `get_object(method, args, format)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`), inline when small, else a file or a download link. `cif` or `poscar`: a structure as that format |
+| `get_object(method, args, format)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`). `cif` or `poscar`: a structure in that format. `json`, `cif`, and `poscar` come as a file (stdio) or a download link (http) |
 | `docs_search(query)`, `docs_page(url)` | MP's documentation, through the docs site's own MCP server |
 
 A typical session: `list_endpoints`, then `describe_endpoint("/materials/summary/", "gap")`, then
@@ -71,15 +71,15 @@ claude mcp add --transport http --scope user materials-project https://mp.forum-
 | Variable | Default | Meaning |
 |---|---|---|
 | `MP_MCP_HOSTED` | unset (`1` in the container) | Accept keys only from the caller's `X-API-KEY` or `Authorization: Bearer` header; listen on all interfaces |
-| `MP_MCP_PUBLIC_URL` | the request's own URL | Base URL for download links of large objects; set it to the service's https URL when hosted |
+| `MP_MCP_PUBLIC_URL` | the request's own URL | Base URL for download links of objects; set it to the service's https URL when hosted |
 | `MP_MCP_TRANSPORT` | `stdio` (`http` in the container) | `stdio` or `http` |
 | `PORT`, `HOST` | `8000` (`8081` in the container), `127.0.0.1` (`0.0.0.0` when hosted) | HTTP listen address; the MCP endpoint is `/mcp`, the health check `/health` |
 | `MP_API_ENDPOINT` | `https://api.materialsproject.org` | MP API to call |
 | `MP_MCP_SPEC_URL` | `MP_API_ENDPOINT/openapi.json` | Spec to read at startup; `bundled` uses the snapshot in the package |
 | `MP_MCP_MAX_ROWS`, `MP_MCP_MAX_CHARS`, `MP_MCP_TIMEOUT` | `500`, `20000`, `55` | Query guards; the timeout also applies to `get_object` |
-| `MP_MCP_INLINE_BYTES`, `MP_MCP_LINK_TTL` | `50000`, `3600` | Largest JSON object returned inline; lifetime of a download link in seconds |
+| `MP_MCP_LINK_TTL` | `3600` | Lifetime of a download link in seconds |
 | `MP_MCP_MAX_OBJECT_BYTES`, `MP_MCP_STORE_BYTES` | `50000000`, `256000000` | Largest object served at all; memory the hosted server gives to download links (oldest go first) |
-| `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a local server writes large objects |
+| `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a stdio server writes objects |
 | `MP_MCP_ID_FORMAT` | unset | Identifier form for `query` (on the 25 endpoints that offer `id_format`) and entry ids in `get_object` summaries. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. On `query`, a caller's own `id_format` in `params` always wins |
 | `MP_MCP_DOCS_URL` | `https://docs.materialsproject.org/~gitbook/mcp` | MP's docs MCP server; empty to turn the docs tools off |
 
@@ -174,7 +174,7 @@ aws ecs create-express-gateway-service --region us-east-2 \
   --monitor-resources
 ```
 
-1 vCPU and 2 GB (the server uses about 450 MB). It takes a few minutes and shows progress; press `q` when the status reads `ACTIVE` (that only closes the display). One task is enough for a group and keeps download links for large objects working, since those live in the task's memory.
+1 vCPU and 2 GB (the server uses about 450 MB). It takes a few minutes and shows progress; press `q` when the status reads `ACTIVE` (that only closes the display). One task is enough for a group and keeps download links working, since those live in the task's memory.
 
 **Step 5. Check it at its own address.**
 
@@ -275,7 +275,7 @@ The tests run offline against the bundled spec snapshot and a stubbed MP API. CI
 |---|---|
 | `src/mp_mcp/spec.py` | Reading the OpenAPI spec into endpoints, parameters and fields |
 | `src/mp_mcp/keys.py` | Whose key a request uses |
-| `src/mp_mcp/objects.py` | Finding `mp-api` object methods, summaries, plots and structure formats, large-object delivery |
+| `src/mp_mcp/objects.py` | Finding `mp-api` object methods, summaries, plots and structure formats, object files and download links |
 | `scripts/bump_version.py` | Sets the release version in every file that carries one |
 | `src/mp_mcp/server.py` | The tools, the download and health routes, and the command line |
 | `evaluation/` | The live smoke test, and twelve questions with an answer key for comparing setups |
