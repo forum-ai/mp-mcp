@@ -188,9 +188,31 @@ async def test_query_omits_fields_and_sort_safely(mcp, mp_api):
     with pytest.raises(ToolError, match="does not support sorting"):
         await call(mcp, "query", {"path": "/materials/elasticity/", "fields": ["k_vrh"], "sort": "-k_vrh"})
     desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/synthesis/"}))
-    assert "not described in MP's spec" in desc
+    assert "not described in MP's spec" in desc and "limit=1, then pass only the top-level keys" in desc
     desc = text(await call(mcp, "describe_endpoint", {"path": "/materials/summary/", "search": "gap"}))
     assert "Sorting: pass sort" in desc
+
+
+async def test_query_keeps_asked_keys_where_mp_takes_no_fields(mcp, mp_api, monkeypatch):
+    for path in ("/materials/synthesis/", "/materials/tasks/entries/"):
+        out = await call(mcp, "query", {"path": path, "fields": ["band_gap"], "limit": 2})
+        assert "_fields" not in mp_api["params"] and payload(out) == [{"band_gap": 2.0}, {"band_gap": 2.01}]
+        assert text(out).startswith("300 matches; 2 returned.\n")
+    out = await call(mcp, "query", {"path": "/materials/summary/", "fields": ["material_id"], "limit": 1})
+    assert payload(out) == [{"material_id": "mp-0", "band_gap": 2.0}]  # MP picks the fields here, so query keeps the row
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "fields": ["doi"], "params": {"_skip": 300}}))
+    assert out == "300 matches; 0 returned.\n[]"
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "fields": ["doi", "material_id.x"], "limit": 1}))
+    assert "No row has doi. The rows have band_gap, material_id." in out and '[{"material_id": "mp-0"}]' in out
+    monkeypatch.setattr(srv, "MAX_CHARS", 200)
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "params": {"_skip": "10"}, "limit": 50}))
+    assert out.startswith("300 matches; 4 returned. Cut to 4 rows to fit") and "next page starts at _skip=14." in out
+    out = text(await call(mcp, "query", {"path": "/materials/tasks/entries/", "params": {"_page": 2}, "limit": 50}))
+    assert "Cut to" in out and "_skip" not in out
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "params": {"_page": 2}, "limit": 50}))
+    assert "next page starts at _skip=4." in out  # synthesis takes no _page
+    out = text(await call(mcp, "query", {"path": "/materials/similarity/match/", "limit": 50}))
+    assert "Cut to" in out and "_skip" not in out
 
 
 async def test_query_survives_bad_upstream_payloads(mcp, monkeypatch):
