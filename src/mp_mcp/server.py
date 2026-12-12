@@ -192,7 +192,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
                                    "without it are left out." if control(ep, "sort")
                                    else "not supported by this endpoint; sort the rows yourself.")]
         if not ep.fields:
-            out += ["", "Returned fields: not described in MP's spec. query returns the whole documents; leave fields empty."]
+            out += ["", "Returned fields: not described in MP's spec. Read one row with limit=1, then pass only the top-level keys you need as fields."]
         else:
             out += ["", f"Returned fields ({len(fields)}), for the fields argument of query:"]
             out += [f"  {n} ({f['type']}): {f['description']}" for n, f in fields.items()]
@@ -202,7 +202,7 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
     async def query(
         path: Annotated[str, Field(description="Endpoint path from list_endpoints")],
         fields: Annotated[list[str] | None, Field(description="Returned fields to include (see describe_endpoint). Ask only for what you need. Left empty, most endpoints return only a few default fields.")] = None,
-        params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Sr,S', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 1, 'band_gap_max': 2}. Lists become comma-separated. _skip pages past the limit.")] = None,
+        params: Annotated[dict[str, Any] | None, Field(description="Filters from describe_endpoint, e.g. {'elements': 'Sr,S', 'nelements_max': 3, 'is_stable': True, 'band_gap_min': 1, 'band_gap_max': 2}. Lists become comma-separated. _skip=N skips the first N rows.")] = None,
         limit: Annotated[int, Field(description=f"Maximum rows to return (at most {MAX_ROWS}). Use 1 to get just the total count.", ge=1)] = 20,
         sort: Annotated[str, Field(description="Optional single field to sort by, e.g. '-band_gap'. Prefix - for descending. Only some endpoints support it (describe_endpoint says).")] = "",
         body: Annotated[dict[str, Any] | None, Field(description="JSON body, only for POST endpoints such as /materials/core/find_structure/ (a pymatgen Structure as_dict)")] = None,
@@ -238,7 +238,17 @@ def build_server(spec_url: str | None = None, mount_docs: bool = True) -> FastMC
             rows, total = _rows(r.json())
         except ValueError:
             raise ToolError(f"MP API returned something that is not JSON (status {r.status_code}): {r.text[:300]}") from None
+        missing = ""
+        if fields and not control(ep, "fields"):  # MP sends whole documents here, so keep the asked keys ourselves
+            keys = {f.split(".")[0] for f in fields}
+            have = {k for d in rows if isinstance(d, dict) for k in d}
+            rows = [{k: v for k, v in d.items() if k in keys} if isinstance(d, dict) else d for d in rows]
+            if rows and keys - have:
+                missing = f" No row has {', '.join(sorted(keys - have))}. The rows have {', '.join(sorted(have))}."
         text, shown, note = _fit(rows, MAX_CHARS)
+        if shown < len(rows) and ep.has_param("_skip") and not ("_page" in q and ep.has_param("_page")):  # _page overrides _skip
+            note += f" The next page starts at _skip={int(q.get('_skip', 0)) + shown}."
+        note += missing
         if rows and control(ep, "fields") and not {"_fields", "_all_fields"} & q.keys() and len(rows[0]) < len(ep.fields):
             note += " Only MP's default fields came back. Pass fields to choose others (describe_endpoint lists them)."
         return f"{total if total is not None else '?'} matches; {shown} returned.{note}\n{text}"

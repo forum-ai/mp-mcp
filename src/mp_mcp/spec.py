@@ -72,7 +72,7 @@ def _type(schema: dict[str, Any]) -> str:
 def _doc_fields(spec: dict[str, Any], op: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """The fields of the document an endpoint returns, from its 200 response schema.
     Empty when the spec does not describe the response (a few endpoints), in which case
-    the endpoint returns whole documents and no projection is possible."""
+    the endpoint returns whole documents."""
     schemas = spec.get("components", {}).get("schemas", {})
     try:
         ref = op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
