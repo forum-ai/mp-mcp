@@ -11,8 +11,9 @@ warnings.filterwarnings("ignore")
 
 
 @pytest.fixture
-def mcp(monkeypatch):
+def mcp(monkeypatch, tmp_path):
     monkeypatch.setenv("MP_API_KEY", "k" * 32)
+    monkeypatch.setenv("MP_MCP_OUTPUT_DIR", str(tmp_path / "out"))  # files a local server writes
     monkeypatch.delenv("MP_MCP_HOSTED", raising=False)
     return srv.build_server(spec_url="bundled", mount_docs=False)
 
