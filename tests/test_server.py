@@ -207,6 +207,8 @@ async def test_query_keeps_asked_keys_where_mp_takes_no_fields(mcp, mp_api, monk
     monkeypatch.setattr(srv, "MAX_CHARS", 200)
     out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "params": {"_skip": "10"}, "limit": 50}))
     assert out.startswith("300 matches; 4 returned. Cut to 4 rows to fit") and "next page starts at _skip=14." in out
+    out = text(await call(mcp, "query", {"path": "/materials/tasks/entries/", "limit": 50}))
+    assert "next page starts at _skip=4." in out
     out = text(await call(mcp, "query", {"path": "/materials/tasks/entries/", "params": {"_page": 2}, "limit": 50}))
     assert "Cut to" in out and "_skip" not in out
     out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "params": {"_page": 2}, "limit": 50}))
@@ -217,7 +219,8 @@ async def test_query_keeps_asked_keys_where_mp_takes_no_fields(mcp, mp_api, monk
 
 async def test_query_survives_bad_upstream_payloads(mcp, monkeypatch):
     answers = iter([httpx.Response(200, text="<html>down</html>"), httpx.Response(200, json=[{"x": 1}]),
-                    httpx.Response(200, json={"data": [{"blob": "x" * 60_000}], "meta": {"total_doc": 1}})])
+                    httpx.Response(200, json={"data": [{"blob": "x" * 60_000}], "meta": {"total_doc": 1}}),
+                    httpx.Response(200, json=[{"x": 1, "y": 2}, "s"])])
     real = httpx.AsyncClient
     monkeypatch.setattr(srv.httpx, "AsyncClient",
                         lambda **kw: real(transport=httpx.MockTransport(lambda req: next(answers)), **kw))
@@ -226,6 +229,8 @@ async def test_query_survives_bad_upstream_payloads(mcp, monkeypatch):
     assert payload(await call(mcp, "query", {"path": "/materials/summary/", "fields": ["x"]})) == [{"x": 1}]
     out = text(await call(mcp, "query", {"path": "/materials/summary/", "fields": ["blob"]}))
     assert "truncated" in out and len(out) < srv.MAX_CHARS + 500
+    out = text(await call(mcp, "query", {"path": "/materials/synthesis/", "fields": ["x", "z"]}))
+    assert out.endswith('No row has z. The rows have x, y.\n[{"x": 1}, "s"]')
 
 
 async def test_get_object_cif_and_size_guards(mcp, monkeypatch, tmp_path):
