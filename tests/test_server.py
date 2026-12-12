@@ -70,6 +70,21 @@ async def test_query_passes_filters_fields_and_key(mcp, mp_api):
     assert len(payload(out)) == 5
 
 
+async def test_query_without_fields_says_only_defaults_came_back(mcp, mp_api):
+    out = text(await call(mcp, "query", {"path": "/materials/summary/", "limit": 1}))
+    assert "_fields" not in mp_api["params"] and "_all_fields" not in mp_api["params"]
+    assert out == ("300 matches; 1 returned. Only MP's default fields came back. Pass fields to choose others "
+                   "(describe_endpoint lists them).\n[{\"material_id\": \"mp-0\"}]")
+    for given in ({"fields": ["material_id"]}, {"params": {"_all_fields": True}}, {"params": {"_fields": "band_gap"}},
+                  {"params": {"_skip": 300}}):
+        assert "default fields" not in text(await call(mcp, "query", {"path": "/materials/summary/", **given}))
+    for path in ("/materials/synthesis/", "/materials/core/find_structure/", "/doi/"):  # no _fields, or the defaults are every field
+        assert "default fields" not in text(await call(mcp, "query", {"path": path}))
+    async with Client(mcp) as c:
+        tool = next(t for t in await c.list_tools() if t.name == "query")
+    assert tool.input_schema["properties"]["fields"]["description"].endswith("Left empty, most endpoints return only a few default fields.")
+
+
 async def test_query_caps_rows_and_characters(mcp, mp_api, monkeypatch):
     out = await call(mcp, "query", {"path": "/materials/summary/", "fields": ["material_id"], "limit": 10_000})
     assert mp_api["params"]["_limit"] == "500"
@@ -77,6 +92,8 @@ async def test_query_caps_rows_and_characters(mcp, mp_api, monkeypatch):
     small = srv.build_server(spec_url="bundled", mount_docs=False)
     out = await call(small, "query", {"path": "/materials/summary/", "fields": ["material_id"], "limit": 100})
     assert "Cut to" in text(out) and len(text(out)) < 800
+    out = text(await call(small, "query", {"path": "/materials/summary/", "limit": 100}))
+    assert "Cut to 19 rows" in out and "Only MP's default fields came back." in out
 
 
 async def test_hosted_server_never_uses_its_own_key(monkeypatch, mp_api):

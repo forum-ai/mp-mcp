@@ -27,8 +27,12 @@ def mp_api(monkeypatch):
         seen["url"] = str(request.url)
         seen["params"] = dict(request.url.params)
         seen["headers"] = dict(request.headers)
-        limit = int(request.url.params.get("_limit", 100))
-        return httpx.Response(200, json={"data": rows[:limit], "meta": {"total_doc": len(rows)}})
+        p = request.url.params
+        skip, limit = int(p.get("_skip", 0)), int(p.get("_limit", 100))
+        data = rows[skip:skip + limit]
+        if "/summary/" in request.url.path and not {"_fields", "_all_fields"} & p.keys():
+            data = [{"material_id": r["material_id"]} for r in data]
+        return httpx.Response(200, json={"data": data, "meta": {"total_doc": len(rows)}})
 
     real = httpx.AsyncClient
     monkeypatch.setattr(srv.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
