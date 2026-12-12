@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 import pytest
 
@@ -277,8 +279,9 @@ def test_entry_list_truncation_and_long_fallback_json():
     assert big_png is None
 
 
-def test_structure_text_formats_multiple_structures(si):
-    cif = objects.structure_text([si, si], "cif")
-    assert "# structure 1 of 2" in cif and "# structure 2 of 2" in cif and "_cell_length_a" in cif
-    poscar = objects.structure_text([si, si], "poscar")
-    assert "# structure 1 of 2" in poscar and "# structure 2 of 2" in poscar
+def test_structure_text_refuses_a_list_of_structures(si):
+    assert "_cell_length_a" in objects.structure_text([si], "cif")
+    for fmt in ("cif", "poscar"):
+        msg = f"format {fmt} gives one structure, and this method returned 2 structures. Use json, which loadfn reads as a list."
+        with pytest.raises(TypeError, match=f"^{re.escape(msg)}$"):
+            objects.structure_text([si, si], fmt)
