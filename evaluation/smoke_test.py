@@ -2,8 +2,8 @@
 
 Builds the server in this process (live spec, docs tools on), connects to it as an MCP client
 and runs the requests a materials scientist would make, one per line. Needs MP_API_KEY in the
-environment (or PMG_MAPI_KEY in ~/.config/.pmgrc.yaml). Writes nothing. Exit code 1 if any
-request fails.
+environment (or PMG_MAPI_KEY in ~/.config/.pmgrc.yaml). Writes the files query and get_object return, to
+MP_MCP_OUTPUT_DIR or ~/.cache/mp-mcp/objects. Exit code 1 if any request fails.
 
     export MP_API_KEY=...
     uv run evaluation/smoke_test.py            # all
@@ -43,7 +43,7 @@ CASES = [
     ("property by legacy mp-id (result carries the stored AlphaID)", "query", {"path": "/materials/summary/", "fields": ["material_id", "band_gap", "energy_above_hull"], "params": {"material_ids": "mp-149"}}, "band_gap"),
     ("same, asking for legacy ids back", "query", {"path": "/materials/summary/", "fields": ["material_id"], "params": {"material_ids": "mp-149", "id_format": "legacy"}}, "mp-149"),
     ("several mp-ids as a list", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty"], "params": {"material_ids": ["mp-149", "mp-2534"]}}, "GaAs"),
-    ("polymorphs of a formula", "query", {"path": "/materials/summary/", "fields": ["material_id", "symmetry", "energy_above_hull"], "params": {"formula": "NaFePO4"}, "limit": 50}, "energy_above_hull"),
+    ("polymorphs of a formula", "query", {"path": "/materials/summary/", "fields": ["material_id", "symmetry.symbol", "energy_above_hull"], "params": {"formula": "NaFePO4"}, "limit": 50}, lambda t: '"symmetry": {"symbol": "' in t),
     ("stable phases in a chemsys", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty"], "params": {"chemsys": "Li-Fe-O", "is_stable": True}, "limit": 50}, lambda t: "LiFeO2" in t or "Fe" in t),
     ("range screen (Ba ternary oxides, 2-3 eV)", "query", {"path": "/materials/summary/", "fields": ["material_id", "formula_pretty", "band_gap"], "params": {"elements": "Ba,O", "nelements": 3, "is_stable": True, "band_gap_min": 2, "band_gap_max": 3}, "limit": 10}, lambda t: int(t.split()[0]) > 5),
     ("count only (limit=1)", "query", {"path": "/materials/summary/", "fields": ["material_id"], "params": {"elements": "Li,O", "is_stable": True}, "limit": 1}, lambda t: int(t.split()[0]) > 50 and "1 returned" in t),
@@ -72,9 +72,9 @@ CASES = [
     ("tasks", "query", {"path": "/materials/tasks/", "fields": ["task_id", "run_type"], "params": {"task_ids": "mp-149"}}, "run_type"),
     ("list objects", "list_objects", {"search": "phonon"}, "get_phonon_bandstructure_by_material_id"),
     ("structure summary", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}}, "Fd-3m"),
-    ("structure as CIF, conventional cell", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149", "conventional_unit_cell": True}, "format": "cif"}, "_cell_length_a"),
-    ("structure as POSCAR", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "poscar"}, "Si"),
-    ("structure as JSON", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "json"}, '"@class": "Structure"'),
+    ("structure as CIF, conventional cell", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149", "conventional_unit_cell": True}, "format": "cif"}, ".cif. Load it with"),
+    ("structure as POSCAR", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "poscar"}, ".vasp. Load it with"),
+    ("structure as JSON", "get_object", {"method": "get_structure_by_material_id", "args": {"material_id": "mp-149"}, "format": "json"}, ".json. Load it with"),
     ("band structure summary + plot", "get_object", {"method": "get_bandstructure_by_material_id", "args": {"material_id": "mp-149"}}, "IMAGE:band gap"),
     ("DOS summary + plot", "get_object", {"method": "get_dos_by_material_id", "args": {"material_id": "mp-149"}}, "IMAGE:Density of states"),
     ("phonon band structure", "get_object", {"method": "get_phonon_bandstructure_by_material_id", "args": {"material_id": "mp-149"}}, "imaginary modes"),
