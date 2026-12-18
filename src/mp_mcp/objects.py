@@ -5,8 +5,9 @@ methods of the installed mp-api client, found by introspection, so they track mp
 Each result goes back in one of these forms:
   summary  a few lines a person can read, plus a plot where pymatgen has one
   json     the full pymatgen object as JSON (as_dict), for agents that load it with
-           monty.serialization.loadfn; large ones go to a file or a download link
+           monty.serialization.loadfn
   cif, poscar  a Structure as a text file format (structures only)
+json, cif, and poscar go to a file (stdio server) or a download link (http server).
 """
 from __future__ import annotations
 
@@ -27,12 +28,11 @@ from unittest import mock
 
 from monty.json import MontyEncoder
 
-INLINE_LIMIT = int(os.environ.get("MP_MCP_INLINE_BYTES", "50_000"))
 LINK_TTL = int(os.environ.get("MP_MCP_LINK_TTL", "3600"))
 MAX_OBJECT_BYTES = int(os.environ.get("MP_MCP_MAX_OBJECT_BYTES", "50_000_000"))
 STORE_BYTES = int(os.environ.get("MP_MCP_STORE_BYTES", "256_000_000"))
 SKIP = {"get_data_by_id", "get_database_version", "get_emmet_version", "get_download_info"}
-STRUCTURE_FORMATS = ("cif", "poscar")
+STRUCTURE_FORMATS = {"cif": "cif", "poscar": "vasp"}  # format: file extension pymatgen reads
 LIST_ROWS = 50  # rows shown when summarizing a list of objects
 
 
@@ -291,20 +291,21 @@ def summarize(obj: Any, id_format: str = "") -> tuple[str, bytes | None]:
 
 
 def structure_text(obj: Any, fmt: str) -> str:
-    """A Structure, or a list of them, as cif or poscar text."""
+    """One Structure as cif or poscar text."""
     from pymatgen.core import Structure
 
     structures = obj if isinstance(obj, list) else [obj]
     if not structures or not all(isinstance(s, Structure) for s in structures):
         raise TypeError(f"format {fmt} is only for structures; this method returned a {type(obj).__name__}. Use summary or json.")
-    if len(structures) == 1:
-        return structures[0].to(fmt=fmt)
-    return "\n\n".join(f"# structure {i + 1} of {len(structures)}\n{s.to(fmt=fmt)}" for i, s in enumerate(structures))
+    if len(structures) > 1:  # one file per call, and Structure.from_file reads one structure
+        raise TypeError(f"format {fmt} gives one structure, and this method returned {len(structures)} structures. "
+                        "Use json, which loadfn reads as a list.")
+    return structures[0].to(fmt=fmt)
 
 
-# ---------------------------------------------------------------- full JSON
+# ---------------------------------------------------------------- files and download links
 class Store:
-    """Large JSON results: a file next to the user (local) or a short-lived link (hosted).
+    """Files an http server hands out as short-lived download links.
     Holds at most STORE_BYTES in memory; the oldest links go first when it is full."""
 
     def __init__(self) -> None:
@@ -332,24 +333,48 @@ class Store:
 def to_json(obj: Any) -> bytes:
     data = json.dumps(obj, cls=MontyEncoder).encode()
     if len(data) > MAX_OBJECT_BYTES:
-        raise TooLarge(f"{len(data):,} bytes of JSON; this server returns at most {MAX_OBJECT_BYTES:,}. "
-                       "Fetch this object with mp-api directly, or ask for the summary.")
+        raise TooLarge(f"{len(data):,} bytes of JSON. This server returns at most {MAX_OBJECT_BYTES:,}.")
     return data
 
 
 def output_dir() -> Path:
-    """Where a local (stdio) server writes large objects: MP_MCP_OUTPUT_DIR, else a cache folder
-    in the user's home, never the current directory (which is whatever project the client opened)."""
+    """Where a local (stdio) server writes files: MP_MCP_OUTPUT_DIR, else (with no output_file) a cache
+    folder in the user's home."""
     if env := os.environ.get("MP_MCP_OUTPUT_DIR"):
         return Path(env).expanduser().resolve()
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     return (base / "mp-mcp" / "objects").resolve()
 
 
-def local_file(data: bytes, method: str, args: dict[str, Any]) -> Path:
-    out = output_dir()
-    out.mkdir(parents=True, exist_ok=True)
+def file_name(method: str, args: dict[str, Any], ext: str) -> str:
+    """One name per method (or query path) and arguments, so objects of two materials never share a file."""
     tag = hashlib.sha1(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()[:10]
-    path = out / f"{method.replace('.', '_')}_{tag}.json"
-    path.write_bytes(data)
+    return f"{method.replace('.', '_')}_{tag}.{ext}"
+
+
+def local_file(data: bytes, name: str, output_file: str) -> Path:
+    """Write data where a local (stdio) server puts a file. With MP_MCP_OUTPUT_DIR set, it goes there
+    under the name of output_file. Otherwise output_file must sit inside the folder the server
+    started in (the client's project), and that folder must not be the root folder, the home folder or one
+    above it. With no output_file, it goes to output_dir() under name. deliver refuses hidden names. Here,
+    a link that resolves into a hidden folder is refused, and so is an existing file under output_file."""
+    if os.environ.get("MP_MCP_OUTPUT_DIR") or not output_file:
+        path = output_dir() / (Path(output_file).name or name)
+    else:
+        root = Path.cwd().resolve()
+        path = (root / output_file).resolve()
+        if root == Path(root.anchor) or Path.home().resolve().is_relative_to(root) or not path.is_relative_to(root):
+            raise ValueError(f"output_file must be inside {root}, the folder this server started in, and that folder "
+                             "must not be the root folder, the home folder or one above it. Leave output_file empty "
+                             f"to write to {output_dir()}.")
+        if any(p.startswith(".") for p in path.relative_to(root).parts):  # a link into .git, .env or the like
+            raise ValueError("output_file must not be or sit in a hidden file or folder, such as .git or .env.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not output_file:
+        path.unlink(missing_ok=True)  # replace our own file, never write through a link left under its name
+    try:
+        with path.open("xb") as f:  # never replace a file the user named
+            f.write(data)
+    except FileExistsError:
+        raise ValueError(f"{path} already exists. Choose another output_file, or leave it empty.") from None
     return path

@@ -9,10 +9,10 @@ Nothing about the API is written down in this repository. At startup the server 
 | Tool | What it does |
 |---|---|
 | `list_endpoints(search)` | Every MP REST endpoint, one line each. With `search`, only the endpoints that have a matching filter or returned field, with the matches named |
-| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, with the descriptions MP publishes, and whether it supports sorting |
-| `query(path, fields, params, limit, sort, body)` | Runs one endpoint; returns the total number of matches and the rows as JSON. `limit=1` gives just the count; `_skip` in `params` pages further |
+| `describe_endpoint(path, search)` | One endpoint's filters and returned fields, the parts of each object field, and whether it supports sorting. With `search`, the matching names come with the descriptions MP publishes. Without it, a long list keeps the first sentence of each description, which usually holds the unit or format. It leaves out MP's generic "Query for" text and the text of `_min` and `_max` filters and of fields that list their parts |
+| `query(path, fields, params, limit, sort, body, output_file)` | Runs one endpoint. Returns the total on the first line whatever the `limit`, the returned rows as a JSON file (stdio) or a download link (http), and the first of them. `_skip` in `params` pages past the 500-row cap |
 | `list_objects(search)` | The `mp-api` methods that return whole objects (36 today) |
-| `get_object(method, args, format)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`), inline when small, else a file or a download link. `cif` or `poscar`: a structure as that format |
+| `get_object(method, args, format, output_file)` | Calls one. `summary`: readable text plus a plot. `json`: the full pymatgen object (`as_dict`). `cif` or `poscar`: a structure in that format. `json`, `cif`, and `poscar` come as a file (stdio) or a download link (http). `output_file` names the file |
 | `docs_search(query)`, `docs_page(url)` | MP's documentation, through the docs site's own MCP server |
 
 A typical session: `list_endpoints`, then `describe_endpoint("/materials/summary/", "gap")`, then
@@ -24,19 +24,19 @@ query("/materials/summary/", fields=["material_id", "formula_pretty", "band_gap"
 
 and for a structure file, `get_object("get_structure_by_material_id", {"material_id": "mp-149", "conventional_unit_cell": true}, format="cif")`.
 
-Guards: at most 500 rows and 20,000 characters per query (cut to fit, with a note), a 55-second timeout on every MP call (under the 60 seconds most clients wait for a tool, so the server's own message arrives first), objects of at most 50 MB, and read-only access. The whole tool listing is about 4,900 characters, so connecting the server costs a conversation about 1,200 tokens. Every tool is marked to load up front (`anthropic/alwaysLoad`), so a client that defers MCP tools behind a search step, as Claude Code does by default, still has them in view from the first turn; the instructions tell the model to use them rather than write `mp-api` code.
+Guards: at most 500 rows per query, all in a JSON file (stdio) or a download link (http), with the first rows that fit in 1,500 characters in the reply, `docs_search` text cut to 750 characters per page, a 55-second timeout on every MP call (under the 60 seconds most clients wait for a tool, so the server's own message arrives first), objects and query files of at most 50 MB, and no access that changes MP. The whole tool listing is about 6,200 characters, so connecting the server costs a conversation about 1,500 tokens. Every tool is marked to load up front (`anthropic/alwaysLoad`), so a client that defers MCP tools behind a search step, as Claude Code does by default, still has them in view from the first turn. The instructions tell the model to use them rather than write `mp-api` code.
 
 ## Design
 
 Each choice below follows from what an AI assistant needs in order to answer a materials question correctly, and from what goes wrong when it does not have it.
 
 - **The API describes itself; this repository writes none of it down.** Endpoints, filters, field names and their descriptions are read from MP's OpenAPI spec at startup, and object methods from the installed `mp-api`. MP adds endpoints and fields with every release; a hand-written tool list goes stale and silently hides data, while a tool generated from the live spec cannot drift from it.
-- **Five general tools, not one per endpoint.** A client pays for the tool listing in context on every conversation. Thirty-seven endpoints with 846 parameters as separate tools would cost tens of thousands of tokens and still leave filters out; the seven tools together cost about 1,200 tokens and reach all of it, and the model reads the details of only the endpoint it needs, when it needs them.
+- **Five general tools, not one per endpoint.** A client pays for the tool listing in context on every conversation. Thirty-seven endpoints with 846 parameters as separate tools would cost tens of thousands of tokens and still leave filters out. The seven tools together cost about 1,500 tokens and reach all of it, and the model reads the details of only the endpoint it needs, when it needs them.
 - **Everything needed to form a correct call is returned as text the model can read.** Filter names with MP's own descriptions, field names, whether the endpoint sorts, whether its fields are documented. REST APIs ignore parameters they do not know, so a guessed filter name produces a plausible but wrong answer with no error; a model that can see the real names does not have to guess.
-- **The model chooses fields and limits; the server bounds them.** Rows, characters, time and object size all have ceilings, and when a result is cut the response says so and how to narrow it. An unbounded result floods the conversation and ends it; a bounded one with a note lets the model ask again more precisely.
+- **The model chooses fields and limits; the server bounds them.** Rows, characters, time, and object size all have ceilings. A query reply shows the first rows that fit and says so, and every row goes to a file the model can load in code. An unbounded result floods the conversation and ends it.
 - **Objects come in two registers.** Band structures, densities of states, phonons, phase diagrams and Wulff shapes are not tables. The summary answers the question in the chat (gap, transition, imaginary modes, stable phases) with the plot a person would draw; the JSON is the complete pymatgen object for an agent that continues in Python; a structure can also come as CIF or POSCAR, since that is how people hand structures to other programs.
 - **Keys belong to callers.** An MP key is personal: it carries the holder's rate limit and their access to restricted datasets. The hosted server therefore has no key of its own and forwards each request under the caller's header, so one user can never spend or expose another's; the local server finds a key the way `mp-api` does, so existing users need no setup.
-- **Read-only, and nothing persists.** The server can change nothing at MP, writes nothing about its users, and download links expire. Anything reachable from a chat window should be safe to point an untrusted conversation at.
+- **Read-only at MP, and nothing about users persists.** The server can change nothing at MP, writes nothing about its users, and download links expire. A local (stdio) server writes the files it returns, so there `query` and `get_object` are not marked read-only. Anything reachable from a chat window should be safe to point an untrusted conversation at.
 - **Errors are loud and in plain words; nothing fails silently.** Asking to sort an endpoint that cannot sort is an error, not an unsorted list, because the model would otherwise report the list as sorted. Timeouts, bad arguments and upstream failures say what happened and what to change.
 - **Identifiers as MP stores them.** MP's identifiers are AlphaIDs (`mp-aaaaaaft`); responses carry them as stored. Queries accept the older `mp-149` form as well, and a caller matching a paper or a user's own notes can ask for results in that form with `id_format=legacy`, on the endpoints that offer it.
 - **Startup never depends on the network.** The spec falls back to a bundled snapshot and object discovery runs offline, so an MP outage degrades answers rather than taking every conversation down with the server.
@@ -71,15 +71,15 @@ claude mcp add --transport http --scope user materials-project https://mp.forum-
 | Variable | Default | Meaning |
 |---|---|---|
 | `MP_MCP_HOSTED` | unset (`1` in the container) | Accept keys only from the caller's `X-API-KEY` or `Authorization: Bearer` header; listen on all interfaces |
-| `MP_MCP_PUBLIC_URL` | the request's own URL | Base URL for download links of large objects; set it to the service's https URL when hosted |
+| `MP_MCP_PUBLIC_URL` | the request's own URL | Base URL for download links; set it to the service's https URL when hosted |
 | `MP_MCP_TRANSPORT` | `stdio` (`http` in the container) | `stdio` or `http` |
 | `PORT`, `HOST` | `8000` (`8081` in the container), `127.0.0.1` (`0.0.0.0` when hosted) | HTTP listen address; the MCP endpoint is `/mcp`, the health check `/health` |
 | `MP_API_ENDPOINT` | `https://api.materialsproject.org` | MP API to call |
 | `MP_MCP_SPEC_URL` | `MP_API_ENDPOINT/openapi.json` | Spec to read at startup; `bundled` uses the snapshot in the package |
-| `MP_MCP_MAX_ROWS`, `MP_MCP_MAX_CHARS`, `MP_MCP_TIMEOUT` | `500`, `20000`, `55` | Query guards; the timeout also applies to `get_object` |
-| `MP_MCP_INLINE_BYTES`, `MP_MCP_LINK_TTL` | `50000`, `3600` | Largest JSON object returned inline; lifetime of a download link in seconds |
-| `MP_MCP_MAX_OBJECT_BYTES`, `MP_MCP_STORE_BYTES` | `50000000`, `256000000` | Largest object served at all; memory the hosted server gives to download links (oldest go first) |
-| `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a local server writes large objects |
+| `MP_MCP_MAX_ROWS`, `MP_MCP_MAX_CHARS`, `MP_MCP_TIMEOUT` | `500`, `1500`, `55` | Rows per query, characters of rows shown in its reply (every returned row goes to the file), and the timeout, which also applies to `get_object` |
+| `MP_MCP_LINK_TTL` | `3600` | Lifetime of a download link in seconds |
+| `MP_MCP_MAX_OBJECT_BYTES`, `MP_MCP_STORE_BYTES` | `50000000`, `256000000` | Largest object or query file served at all; memory the hosted server gives to download links (oldest go first) |
+| `MP_MCP_OUTPUT_DIR` | `~/.cache/mp-mcp/objects` | Where a stdio server writes files. When set, it wins over `output_file`, whose name is kept. When not set, `output_file` must sit inside the folder the server started in, which must not be the root folder, the home folder or one above it, and calls without it use the default. Absolute paths, `~`, `:`, `..`, hidden files and folders such as `.git`, and an `output_file` that already exists are refused |
 | `MP_MCP_ID_FORMAT` | unset | Identifier form for `query` (on the 25 endpoints that offer `id_format`) and entry ids in `get_object` summaries. Unset: as MP stores them (AlphaIDs). `legacy`: the older `mp-149` form. On `query`, a caller's own `id_format` in `params` always wins |
 | `MP_MCP_DOCS_URL` | `https://docs.materialsproject.org/~gitbook/mcp` | MP's docs MCP server; empty to turn the docs tools off |
 
@@ -174,7 +174,7 @@ aws ecs create-express-gateway-service --region us-east-2 \
   --monitor-resources
 ```
 
-1 vCPU and 2 GB (the server uses about 450 MB). It takes a few minutes and shows progress; press `q` when the status reads `ACTIVE` (that only closes the display). One task is enough for a group and keeps download links for large objects working, since those live in the task's memory.
+1 vCPU and 2 GB (the server uses about 450 MB). It takes a few minutes and shows progress; press `q` when the status reads `ACTIVE` (that only closes the display). One task is enough for a group and keeps download links working, since those live in the task's memory.
 
 **Step 5. Check it at its own address.**
 
@@ -224,9 +224,10 @@ These files are what clients install:
 | `plugin.json`, `mcp.json`, `.agents/plugins/marketplace.json` | Codex |
 | `.antigravity-plugin/plugin.json`, `mcp_config.json` | Antigravity |
 | `gemini-extension.json` | Gemini CLI |
-| `skills/materials-project/SKILL.md` | all four |
+| `.cursor-plugin/plugin.json` | Cursor |
+| `skills/materials-project/SKILL.md` | all five |
 
-Each client reads only its own manifest, so the version appears in five places: `pyproject.toml` and the four `plugin.json`-style files. Claude's marketplace entry carries no version on purpose; Claude Code reads it from `.claude-plugin/plugin.json`, and setting it in both is an error.
+Each client reads only its own manifest, so the version appears in six places: `pyproject.toml` and the five `plugin.json`-style files. Claude's marketplace entry carries no version on purpose; Claude Code reads it from `.claude-plugin/plugin.json`, and setting it in both is an error.
 
 **Step 1. Set the new version, on a branch.**
 
@@ -234,7 +235,7 @@ Each client reads only its own manifest, so the version appears in five places: 
 python scripts/bump_version.py 0.5.0
 ```
 
-It writes the version into all five files.
+It writes the version into all six files.
 
 **Step 2. Check it.**
 
@@ -255,10 +256,11 @@ claude plugin validate .
 
 Installed copies update this way:
 
-- **Claude Code:** users stay on their copy until the version string changes, which is why step 1 is what releases it. They get the new one with `claude plugin marketplace update forum-ai-mp-mcp`, or on their own if they turned on auto-update for the marketplace (`/plugin` → Marketplaces → Enable auto-update).
+- **Claude Code:** users stay on their copy until the version string changes, which is why step 1 is what releases it. They get the new one with `claude plugin marketplace update forum-ai-mp-mcp` and then `claude plugin update mp-mcp@forum-ai-mp-mcp`, or on their own if they turned on auto-update for the marketplace (`/plugin` → Marketplaces → Enable auto-update).
 - **Gemini CLI:** it offers the update when `main` moves; `gemini extensions update mp-mcp` takes it at once.
 - **Codex:** running the README's Codex block again downloads `main` and installs it.
 - **Antigravity:** its documentation does not say how plugins installed from GitHub update; uninstalling and installing again works.
+- **Cursor:** the plugin is not yet in the Cursor Marketplace, which lists a plugin only after the Cursor team reviews it ([cursor.com/marketplace/publish](https://cursor.com/marketplace/publish)). To try it, clone the repository into `~/.cursor/plugins/local/mp-mcp`. Cursor skips a symlink there that points to a checkout elsewhere. Run **Developer: Reload Window** and open **Customize**. Open **Mp Mcp** there and enter the key under **Configure**. Turn on its `materials-project` MCP server if it shows as disabled. Then ask one question in a chat, as in step 5. If the Claude Code plugin is installed too, Cursor imports it under the same name, and the two share one MCP server. Turn off **Include third-party Plugins, Skills, and other configs** in Cursor's settings while you test. A `git pull` in that folder and another reload take an update. Do not add the plugin to a Teams or Enterprise marketplace. There an admin sets its variables once for the whole team, so every member's requests would carry one person's key.
 
 ## Development
 
@@ -273,7 +275,7 @@ The tests run offline against the bundled spec snapshot and a stubbed MP API. CI
 |---|---|
 | `src/mp_mcp/spec.py` | Reading the OpenAPI spec into endpoints, parameters and fields |
 | `src/mp_mcp/keys.py` | Whose key a request uses |
-| `src/mp_mcp/objects.py` | Finding `mp-api` object methods, summaries, plots and structure formats, large-object delivery |
+| `src/mp_mcp/objects.py` | Finding `mp-api` object methods, summaries, plots and structure formats, files and download links |
 | `scripts/bump_version.py` | Sets the release version in every file that carries one |
 | `src/mp_mcp/server.py` | The tools, the download and health routes, and the command line |
 | `evaluation/` | The live smoke test, and twelve questions with an answer key for comparing setups |
